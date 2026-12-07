@@ -9,6 +9,10 @@
 (function(){
 "use strict";
 var VERSIONS = [
+    { v:"2.5", date:"2026-12-07", title:"Widget flottant", items:[
+        "Bouton « Widget flottant » dans Focus (ou touche W) : le rond du chrono dans une petite fenêtre toujours au-dessus des autres.",
+        "Redimensionne-la en tirant sur ses bords : le rond suit.",
+        "Clique sur le rond pour démarrer ou mettre en pause." ] },
     { v:"2.4", date:"2026-12-07", title:"Numéro de version", items:[
         "Le numéro de version est affiché en bas de l'app.",
         "« Quoi de neuf » liste ce qui a changé à chaque version.",

@@ -275,6 +275,7 @@ document.addEventListener("keydown", function(e){
     if (e.code === "Space"){ e.preventDefault(); running ? pause() : start(); }
     else if (e.key === "r" || e.key === "R") setMode(mode);
     else if (e.key === "s" || e.key === "S") skip();
+    else if ((e.key === "w" || e.key === "W") && window.focusWidget) window.focusWidget();
 });
 document.addEventListener("visibilitychange", function(){ if (!document.hidden && running){ lockWake(); if (endAt <= Date.now()) finish(); } });
 setInterval(function(){
@@ -287,7 +288,10 @@ setInterval(function(){
 window.focusExportState = function(){ return { settings:settings, history:st.history }; };
 /* état en direct pour le monde (chantier qui monte pendant le focus) */
 window.focusLive = function(){ var s = running ? (endAt-Date.now())/1000 : remaining;
-    return { running:running, mode:mode, doneMin:Math.max(0, (total - Math.max(0, s))/60), totalMin:total/60 }; };
+    return { running:running, mode:mode, doneMin:Math.max(0, (total - Math.max(0, s))/60), totalMin:total/60, left:Math.max(0, s), total:total, label:LABEL[mode] }; };
+/* pour le widget flottant : démarrer/pause, et terminer à l'heure même si cet onglet est ralenti en arrière-plan */
+window.focusToggle = function(){ running ? pause() : start(); };
+window.focusCheck = function(){ if (running && endAt <= Date.now()) finish(); };
 window.focusImportState = function(d){
     if (!d || typeof d !== "object") return;
     if (d.settings) { Object.assign(settings, DEFAULTS, d.settings); }
