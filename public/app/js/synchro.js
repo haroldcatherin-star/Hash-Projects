@@ -48,6 +48,7 @@ function applyKey(k, raw){
 }
 function rerender(){
     try { renderTasksModule(); } catch(e) {}
+    try { if (window.lockinApply) window.lockinApply(); } catch(e) {}
     try { renderHabitsModule(); } catch(e) {}
     var ta = document.activeElement;
     if (!(ta && ta.closest && ta.closest("#module-notes"))) { try { renderNotesModule(); } catch(e) {} }
