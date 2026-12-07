@@ -119,7 +119,8 @@ function renderTimeline(pl){
         var cst = sc ? ';border-left-color:'+sc+';background:'+window.hpRgba(sc, .18) : '';
         html += '<div class="hm-blk'+(isDone?" done":"")+(s.kind==="pause"?" pause":"")+(hgt < 40?" short":"")+(hgt < 22?" tiny":"")+'" data-sess="'+s.id+'" style="top:'+(top+1)+'px;height:'+hgt+'px;left:'+left+';width:'+width+cst+'" title="'+esc(s.name)+'">'+
             '<button type="button" class="hm-check'+(isDone?" on":"")+'" data-sdone="'+s.id+'" aria-label="Valider">'+(isDone?"✓":"")+'</button>'+
-            '<div class="bt"><b>'+esc(s.name)+'</b><span>'+s.time+' – '+hhmm(it.e % 1440)+' · '+dur(s.duration||0)+'</span></div></div>';
+            '<div class="bt"><b>'+esc(s.name)+'</b><span>'+s.time+' – '+hhmm(it.e % 1440)+' · '+dur(s.duration||0)+'</span></div>'+
+            (!isDone && s.kind !== "pause" && hgt >= 22 ? '<button type="button" class="hm-focus" data-sfocus="'+s.id+'" title="Lancer le focus sur cette séance" aria-label="Lancer le focus">▶</button>' : '')+'</div>';
     });
     if (sel === todayStr()) {
         var now = new Date(), nm = now.getHours()*60 + now.getMinutes();
@@ -218,6 +219,7 @@ home.addEventListener("click", function(e){
     else if (ds.week) { sel = addDays(sel, +ds.week); renderHome(); }
     else if (ds.today) { sel = todayStr(); renderHome(); }
     else if (ds.time) { if (window.plannerNewAt) window.plannerNewAt(sel, ds.time); }
+    else if (ds.sfocus) { if (window.focusFromSession) window.focusFromSession(ds.sfocus); }
     else if (ds.sdone) { if (window.plannerToggleDone) window.plannerToggleDone(ds.sdone); renderHome(); }
     else if (ds.task) { toggleDone(+ds.task); renderHome(); }
     else if (ds.hyes) { setChecked(sel, ds.hyes, isChecked(sel, ds.hyes) ? null : true); renderHome(); }
