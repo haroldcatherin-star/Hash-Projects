@@ -485,6 +485,20 @@
         </div>
         <input type="file" id="file-import" accept="application/json" hidden>
     </div>
+
+    <footer class="ver-foot">
+        <button type="button" class="ver-btn" id="ver-btn"><span id="ver-num">Fonsai</span> · Quoi de neuf<i class="ver-dot" id="ver-dot" hidden></i></button>
+    </footer>
+</div>
+
+<div class="hp-overlay" id="ver-overlay" hidden>
+    <div class="hp-modal" role="dialog" aria-modal="true" aria-labelledby="ver-title" style="max-width:480px">
+        <div class="hp-head">
+            <h2 id="ver-title">Quoi de neuf</h2>
+            <button type="button" class="hp-x" id="ver-close" aria-label="Fermer">×</button>
+        </div>
+        <div id="ver-body"></div>
+    </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -572,6 +586,7 @@
 <script src="/app/js/ile.js"></script>
 <script src="/app/js/accueil.js"></script>
 <script src="/app/js/lockin.js"></script>
+<script src="/app/js/version.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
 <script src="/app/js/synchro.js"></script>
 <script>

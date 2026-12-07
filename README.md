@@ -51,6 +51,13 @@ Scripts de l'app, chargés dans cet ordre :
 Ce sont des **scripts classiques** qui partagent des variables globales (et sont appelés par des
 `onclick="…"` dans le HTML). Vite les copie tels quels ; ils seront migrés un par un en modules ES.
 
+## Versions
+
+Le numéro est affiché en bas de l'app (« Fonsai 2.4 · Quoi de neuf »). Format **MAJEUR.MINEUR(.CORRECTIF)** :
+grand changement → MAJEUR, nouvelle fonctionnalité → MINEUR, petite correction → CORRECTIF (ex. 2.4.1).
+À chaque mise en ligne : ajouter une entrée en haut de `VERSIONS` dans `public/app/js/version.js`
+et mettre le même numéro dans `package.json`.
+
 ## Données
 
 - Stockées dans le `localStorage` (clés `hashprojects_*_v1`, gardées telles quelles pour ne perdre

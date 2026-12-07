@@ -1013,3 +1013,19 @@
     .hm-blk.short .hm-focus { width:20px; height:20px; line-height:20px; }
     #module-sessions .sess .fprog { height:4px; margin-top:5px; border-radius:99px; background:var(--fill); overflow:hidden; }
     #module-sessions .sess .fprog i { display:block; height:100%; background:var(--accent); border-radius:99px; }
+
+    /* ===================== VERSION ===================== */
+    .ver-foot { display:flex; justify-content:center; margin-top:18px; }
+    .ver-btn { position:relative; background:none; border:0; padding:6px 10px; border-radius:99px; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
+    .ver-btn:hover { color:var(--fg); background:var(--fill); }
+    #ver-num { font-family:var(--mono); }
+    .ver-dot { display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:var(--accent); vertical-align:1px; }
+    .ver-dot[hidden] { display:none; }
+    .ver-item { padding:12px 0; border-top:1px solid var(--line); }
+    .ver-item:first-child { border-top:0; padding-top:0; }
+    .ver-h { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+    .ver-h b { font-family:var(--mono); font-size:13px; padding:1px 7px; border-radius:6px; background:var(--fill); }
+    .ver-item.cur .ver-h b { background:var(--accent); color:var(--on-accent); }
+    .ver-h span { font-weight:600; }
+    .ver-h small { margin-left:auto; color:var(--muted); font-size:12px; }
+    .ver-item ul { margin:6px 0 0; padding-left:18px; color:var(--muted); font-size:13.5px; line-height:1.5; }
