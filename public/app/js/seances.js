@@ -55,6 +55,8 @@ function durLabel(min){
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function byId(id){ return document.getElementById(id); }
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+// temps vraiment travaillé : le focus enregistré s'il y en a, sinon la durée prévue si la séance est validée
+function worked(s){ return s.focusMin>0 ? s.focusMin : (s.status==="done" ? (s.duration||0) : 0); }
 function find(id){ for(var i=0;i<state.sessions.length;i++) if(state.sessions[i].id===id) return state.sessions[i]; return null; }
 
 function complete(id){
@@ -228,11 +230,12 @@ function sessionCard(s){
   el.className="sess"+(s.status==="done"?" done":"")+(s.kind==="pause"?" pause":"");
   var sc = s.kind!=="pause" && window.hpSubjectColor ? window.hpSubjectColor(s.name) : null;
   if(sc) el.style.borderLeftColor = sc;
-  var meta = (s.time?esc(s.time)+" · ":"") + durLabel(s.duration) + (s.focusMin?" · "+durLabel(s.focusMin)+" de focus":"");
+  var meta = (s.time?esc(s.time)+" · ":"") + (s.focusMin ? durLabel(s.focusMin)+" / "+durLabel(s.duration) : durLabel(s.duration));
+  var prog = s.focusMin ? '<div class="fprog" title="'+durLabel(s.focusMin)+' de focus sur '+durLabel(s.duration)+' prévues"><i style="width:'+Math.min(100, Math.round(100*s.focusMin/(s.duration||1)))+'%"></i></div>' : '';
   var canFocus = s.status!=="done" && s.kind!=="pause" && window.focusFromSession;
   el.innerHTML =
     '<div class="name">'+esc(s.name)+'</div>'+
-    '<div class="meta"><span>'+meta+'</span></div>'+
+    '<div class="meta"><span>'+meta+'</span></div>'+prog+
     '<div class="acts">'+
       (canFocus?'<button class="fo-go" title="Lancer le focus sur cette séance" aria-label="Lancer le focus">▶</button>':'')+
       '<button class="ok" title="Valider">'+(s.status==="done"?"↺":"✓")+'</button>'+
@@ -396,7 +399,7 @@ function buildDayCell(mon, i, todayStr, agg){
   list.forEach(function(s){
     if(s.kind==="pause") return;
     dayMin+=s.duration; agg.planned+=s.duration; agg.count++;
-    if(s.status==="done") agg.done+=s.duration;
+    agg.done+=worked(s);
     agg.bySubject[s.name]=(agg.bySubject[s.name]||0)+s.duration;
   });
 
@@ -513,10 +516,11 @@ function renderDone(){
   var total=0, weekMin=0, mon=ymd(mondayOf(new Date())), sun=ymd(addDays(mondayOf(new Date()),6));
   var weeks={};
   list.forEach(function(s){
-    total+=s.duration;
+    var w=worked(s);
+    total+=w;
     var d=s.doneAt||s.date;
-    if(d>=mon && d<=sun) weekMin+=s.duration;
-    if(d){ var wk=ymd(mondayOf(parseYmd(d))); weeks[wk]=(weeks[wk]||0)+s.duration; }
+    if(d>=mon && d<=sun) weekMin+=w;
+    if(d){ var wk=ymd(mondayOf(parseYmd(d))); weeks[wk]=(weeks[wk]||0)+w; }
   });
   byId("plDTotal").innerHTML=hrs(total)+'<small>h</small>';
   byId("plDWeek").innerHTML=hrs(weekMin)+'<small>h</small>';
@@ -551,7 +555,7 @@ function renderDone(){
   });
   order.forEach(function(d){
     var g=document.createElement("div"); g.className="histgroup";
-    var min=0; groups[d].forEach(function(s){ min+=s.duration; });
+    var min=0; groups[d].forEach(function(s){ min+=worked(s); });
     var head=(d==="?")?"Sans date":longDate(parseYmd(d));
     g.innerHTML='<div class="gh"><b>'+head+'</b><span>'+groups[d].length+' séance'+(groups[d].length>1?"s":"")+' · '+hrs(min)+' h</span></div>';
     groups[d].forEach(function(s){

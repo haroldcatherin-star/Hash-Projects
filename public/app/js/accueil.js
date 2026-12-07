@@ -53,7 +53,7 @@ function renderStats(pl){
     var fo = window.focusExportState ? window.focusExportState() : { history:{} };
     var fh = (fo.history||{})[sel] || { n:0, min:0 };
     var planned = 0, done = 0;
-    (pl.sessions||[]).forEach(function(s){ if (s.date === sel && s.status !== "todo" && s.kind !== "pause") { planned += s.duration||0; if (s.status === "done") done += s.duration||0; } });
+    (pl.sessions||[]).forEach(function(s){ if (s.date === sel && s.status !== "todo" && s.kind !== "pause") { planned += s.duration||0; done += s.focusMin > 0 ? s.focusMin : (s.status === "done" ? s.duration||0 : 0); } });
     var cn = window.carnetExportState ? window.carnetExportState() : { subjects:[] };
     var w = 0, t = 0;
     (cn.subjects||[]).forEach(function(s){ var sw = 0, st = 0;

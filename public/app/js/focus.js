@@ -151,11 +151,26 @@ function advancePlan(auto, msg){
     if (st.plan.idx >= st.plan.blocks.length){ endPlan(true); return; }
     save(); if (msg) toast(msg); loadBlock(auto);
 }
+// arrêt en plein bloc de focus : les minutes déjà faites comptent quand même
+function creditPartial(sess){
+    if (mode !== "focus") return 0;
+    var left = running ? Math.max(0,(endAt-Date.now())/1000) : remaining, min = Math.floor((total-left)/60);
+    if (min < 1) return 0;
+    var k = dayKey(); st.history[k] = st.history[k] || { n:0, min:0 }; st.history[k].min += min; save(); renderStats();
+    if (sess && window.plannerAddFocus) window.plannerAddFocus(sess.id, min);
+    if (window.worldAward) window.worldAward(min, false);
+    return min;
+}
 function endPlan(done){
     var sess = st.plan && st.plan.sess;
+    if (!done) creditPartial(sess);
     st.plan = null; save(); resetStop();
     if (done && sess && window.plannerComplete) { window.plannerComplete(sess.id); toast("Lock in terminé. Séance « "+sess.name+" » validée !"); }
     else if (done) toast("Lock in terminé. Bien joué !");
+    else if (sess && window.plannerComplete){
+        if (confirm("Session arrêtée. Valider la séance « "+sess.name+" » ?\n\nOK : c'est fini pour cette séance.\nAnnuler : elle reste à faire.")) { window.plannerComplete(sess.id); }
+        else toast("Séance « "+sess.name+" » gardée à faire.");
+    }
     setMode("focus"); renderPlan();
 }
 /* ---------- séances liées ---------- */
