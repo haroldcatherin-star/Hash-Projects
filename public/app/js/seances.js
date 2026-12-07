@@ -228,16 +228,19 @@ function sessionCard(s){
   el.className="sess"+(s.status==="done"?" done":"")+(s.kind==="pause"?" pause":"");
   var sc = s.kind!=="pause" && window.hpSubjectColor ? window.hpSubjectColor(s.name) : null;
   if(sc) el.style.borderLeftColor = sc;
-  var meta = (s.time?esc(s.time)+" · ":"") + durLabel(s.duration);
+  var meta = (s.time?esc(s.time)+" · ":"") + durLabel(s.duration) + (s.focusMin?" · "+durLabel(s.focusMin)+" de focus":"");
+  var canFocus = s.status!=="done" && s.kind!=="pause" && window.focusFromSession;
   el.innerHTML =
     '<div class="name">'+esc(s.name)+'</div>'+
     '<div class="meta"><span>'+meta+'</span></div>'+
     '<div class="acts">'+
+      (canFocus?'<button class="fo-go" title="Lancer le focus sur cette séance" aria-label="Lancer le focus">▶</button>':'')+
       '<button class="ok" title="Valider">'+(s.status==="done"?"↺":"✓")+'</button>'+
       '<button class="ed" title="Modifier">✎</button>'+
       '<button class="rm" title="Supprimer">✕</button>'+
     '</div>';
-  var b=el.querySelectorAll("button");
+  if(canFocus){ var go=el.querySelector(".fo-go"); go.onclick=function(){ window.focusFromSession(s.id); }; }
+  var b=el.querySelectorAll("button:not(.fo-go)");
   b[0].onclick=function(){ s.status==="done"?uncomplete(s.id):complete(s.id); };
   b[1].onclick=function(){ openModal({id:s.id}); };
   b[2].onclick=function(){ remove(s.id); };
@@ -618,6 +621,8 @@ window.plannerAddSessions = function(list){
   if(added){ save(); render(); }
   return { added:added, skipped:skipped };
 };
+window.plannerComplete = function(id){ var s=find(id); if(s && s.status!=="done") complete(id); };
+window.plannerAddFocus = function(id, min){ var s=find(id); if(!s || !(min>0)) return; s.focusMin=(s.focusMin||0)+min; save(); try{ render(); }catch(e){} };
 window.plannerToggleDone = function(id){ var s=find(id); if(!s) return; if(s.status==="done") uncomplete(id); else complete(id); };
 
 (function init(){

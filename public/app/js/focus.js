@@ -79,6 +79,7 @@ function finish(){
         var k = dayKey(); st.history[k] = st.history[k] || { n:0, min:0 };
         st.history[k].n++; st.history[k].min += Math.round(total/60);
         st.cycle++; save(); renderStats();
+        if (st.plan && st.plan.sess && window.plannerAddFocus) window.plannerAddFocus(st.plan.sess.id, Math.round(total/60));
         if (window.worldAward) window.worldAward(Math.round(total/60), st.cycle % settings.every === 0);
     } else if (mode === "long"){ st.cycle = 0; save(); }
     if (st.plan){ advancePlan(true, mode === "focus" ? "Bloc de focus terminé, pause !" : "Pause finie, on s'y remet."); return; }
@@ -131,8 +132,10 @@ function renderPlan(){
     $("fo-planForm").hidden = on; $("fo-preview").hidden = on; $("fo-active").hidden = !on;
     document.querySelectorAll("[data-fomode]").forEach(function(b){ b.disabled = on; });
     $("fo-mine").textContent = "Mes réglages ("+settings.focus+" / "+settings.short+")";
-    if (!on){ renderPreview(); return; }
+    if (!on){ fillSessions(); renderPreview(); return; }
     var p = st.plan;
+    $("fo-link").hidden = !p.sess;
+    if (p.sess) $("fo-link").innerHTML = "Séance liée : <b>"+esc(p.sess.name)+"</b>";
     $("fo-timeline").innerHTML = p.blocks.map(function(b,i){
         return '<span class="fo-seg '+b.m+(i<p.idx?" done":"")+(i===p.idx?" now":"")+'" style="flex:'+b.d+'" title="'+LABEL[b.m]+' · '+b.d+' min"></span>';
     }).join("");
@@ -149,15 +152,52 @@ function advancePlan(auto, msg){
     save(); if (msg) toast(msg); loadBlock(auto);
 }
 function endPlan(done){
+    var sess = st.plan && st.plan.sess;
     st.plan = null; save(); resetStop();
-    if (done) toast("Lock in terminé. Bien joué !");
+    if (done && sess && window.plannerComplete) { window.plannerComplete(sess.id); toast("Lock in terminé. Séance « "+sess.name+" » validée !"); }
+    else if (done) toast("Lock in terminé. Bien joué !");
     setMode("focus"); renderPlan();
 }
+/* ---------- séances liées ---------- */
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]; }); }
+// séances qu'on peut lier : pas faites, pas des pauses, d'aujourd'hui ou sans date
+function linkable(){
+    var pl = window.plannerExportState ? window.plannerExportState() : { sessions:[] }, t = dayKey();
+    return (pl.sessions || []).filter(function(s){ return s.status !== "done" && s.kind !== "pause" && (s.date === t || !s.date); })
+        .sort(function(a,b){ return (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.time||"99").localeCompare(String(b.time||"99")); });
+}
+function findSession(id){ var pl = window.plannerExportState ? window.plannerExportState() : { sessions:[] };
+    return (pl.sessions || []).filter(function(s){ return s.id === id; })[0] || null; }
+function fillSessions(keep){
+    var sel = $("fo-sess"), cur = keep !== undefined ? keep : sel.value, list = linkable();
+    var x = cur && findSession(cur); if (x && x.status !== "done" && !list.some(function(s){ return s.id === cur; })) list.unshift(x);
+    sel.innerHTML = '<option value="">Aucune</option>' + list.map(function(s){
+        return '<option value="'+esc(s.id)+'">'+(s.time ? esc(s.time)+" · " : "")+esc(s.name)+" ("+minTxt(s.duration||0)+")</option>"; }).join("");
+    sel.value = list.some(function(s){ return s.id === cur; }) ? cur : "";
+}
+function setDuration(min){ min = Math.max(10, Math.round(min||0)); $("fo-h").value = Math.floor(min/60); $("fo-m").value = min%60; renderPreview(); }
+$("fo-sess").addEventListener("change", function(){ var s = findSession(this.value); if (s) setDuration(s.duration); });
+$("fo-sess").addEventListener("focus", function(){ fillSessions(); });
 $("fo-planForm").addEventListener("submit", function(e){
     e.preventDefault(); var T = planMinutes(); if (T < 10){ renderPreview(); return; }
-    st.plan = { blocks:buildPlan(T, rhythm()), idx:0 }; st.cycle = 0; save();
-    ensureAudio(); loadBlock(true); toast("Session lancée, c'est parti.");
+    var s = findSession($("fo-sess").value);
+    st.plan = { blocks:buildPlan(T, rhythm()), idx:0 }; st.cycle = 0;
+    if (s) st.plan.sess = { id:s.id, name:s.name };
+    save(); ensureAudio(); loadBlock(false);
+    toast("Timers prêts. Appuie sur Démarrer quand tu veux.");
 });
+/* lien depuis une séance (onglet Séances ou Accueil) : ouvre le Focus, prépare la durée, ne démarre rien */
+window.focusFromSession = function(id){
+    var s = findSession(id); if (!s) return;
+    if (typeof switchModule === "function") switchModule("focus");
+    if (st.plan){
+        if (st.plan.sess && st.plan.sess.id === id) return;
+        if (!confirm("Une session est déjà en cours. L'arrêter pour lier « "+s.name+" » ?")) return;
+        st.plan = null; save(); resetStop(); setMode("focus");
+    }
+    renderPlan(); fillSessions(id); setDuration(s.duration);
+    toast("Séance liée. Vérifie le rythme puis génère tes timers.");
+};
 ["fo-h","fo-m","fo-r"].forEach(function(id){ $(id).addEventListener("input", renderPreview); });
 var stopArm = null;
 function resetStop(){ clearTimeout(stopArm); stopArm = null; $("fo-stop").textContent = "Arrêter la session"; $("fo-stop").classList.remove("confirm"); }

@@ -1001,3 +1001,13 @@
     .lockin-off:hover { color:var(--fg); }
     @keyframes lockinPulse { 0% { box-shadow:0 0 0 0 rgba(255,77,31,.6); } 70% { box-shadow:0 0 0 8px rgba(255,77,31,0); } 100% { box-shadow:0 0 0 0 rgba(255,77,31,0); } }
     @media (prefers-reduced-motion: reduce) { .lockin-tag::before { animation:none; } }
+
+    /* ===================== SÉANCE LIÉE AU FOCUS ===================== */
+    #module-sessions .sess .acts .fo-go:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+    #module-focus .fo-link { margin-bottom:8px; font-size:.85rem; color:var(--muted); }
+    #module-focus .fo-link b { color:var(--accent); font-weight:600; }
+    #module-focus #fo-sess { max-width:240px; }
+    .hm-focus { flex:none; align-self:center; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:var(--accent-soft); color:var(--accent);
+        font-size:10px; line-height:24px; text-align:center; cursor:pointer; }
+    .hm-focus:hover { background:var(--accent); color:var(--on-accent); }
+    .hm-blk.short .hm-focus { width:20px; height:20px; line-height:20px; }

@@ -283,6 +283,9 @@
                         <span class="fo-dur"><input type="number" id="fo-h" min="0" max="12" value="2" aria-label="Heures"> h
                         <input type="number" id="fo-m" min="0" max="59" step="5" value="0" aria-label="Minutes"> min</span>
                     </label>
+                    <label>Séance liée
+                        <select id="fo-sess" aria-label="Séance à lier au focus"><option value="">Aucune</option></select>
+                    </label>
                     <label>Rythme
                         <select id="fo-r">
                             <option value="mine" id="fo-mine">Mes réglages</option>
@@ -295,6 +298,7 @@
                 </form>
                 <div class="fo-preview" id="fo-preview"></div>
                 <div class="fo-active" id="fo-active" hidden>
+                    <div class="fo-link" id="fo-link" hidden></div>
                     <div class="fo-timeline" id="fo-timeline"></div>
                     <div class="fo-planmeta">
                         <span id="fo-step"></span>
