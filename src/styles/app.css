@@ -1029,3 +1029,6 @@
     .ver-h span { font-weight:600; }
     .ver-h small { margin-left:auto; color:var(--muted); font-size:12px; }
     .ver-item ul { margin:6px 0 0; padding-left:18px; color:var(--muted); font-size:13.5px; line-height:1.5; }
+    #module-focus .fo-widget { display:block; margin:14px auto 0; background:none; border:0; padding:6px 12px; border-radius:99px; color:var(--accent); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+    #module-focus .fo-widget:hover { background:var(--accent-soft); }
+    #module-focus .fo-widget[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); }
