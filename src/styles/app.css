@@ -1011,3 +1011,5 @@
         font-size:10px; line-height:24px; text-align:center; cursor:pointer; }
     .hm-focus:hover { background:var(--accent); color:var(--on-accent); }
     .hm-blk.short .hm-focus { width:20px; height:20px; line-height:20px; }
+    #module-sessions .sess .fprog { height:4px; margin-top:5px; border-radius:99px; background:var(--fill); overflow:hidden; }
+    #module-sessions .sess .fprog i { display:block; height:100%; background:var(--accent); border-radius:99px; }
