@@ -31,6 +31,16 @@ Projet séparé de Fonsai : il n'est pas inclus dans le build du site.
     (avec l'ombre des îlots), cumulus en volume qui dérivent, herbe qui ondule, marbre veiné, poussière dorée
     (lucioles la nuit), colombes. Post-traitement : bloom, rayons de soleil, tonemapping ACES, étalonnage, vignette.
     Sans WebGL2, un rendu plus simple prend le relais ; la résolution baisse toute seule si le téléphone peine.
+  - **Architecture** : colonnes ioniques cannelées, frises à rosettes d'or, frontons sculptés, toits de tuiles,
+    portes de bronze, lierre, statues sur socles (temples, casino, théâtre, palais des Muses).
+  - **Personnalisation** (onglets Bâtiments / Déco / Thèmes, bouton « Aménager ») :
+    - **Aménager** : on touche un bâtiment ou une déco et on le fait glisser (anneau vert = place libre, rouge = non),
+      « Tourner » par quart de tour ; on touche un îlot pour le faire tourner autour de l'île principale.
+    - **Déco** : 12 objets à acheter en plusieurs exemplaires (statues d'Athéna, Apollon, Artémis, Hermès, Poséidon,
+      lion de bronze, fontaine, colonne à la chouette, amphore, bannière, brasero, laurier), 6 de chaque, 30 en tout ;
+      « Ranger » les met en réserve.
+    - **Thèmes** : marbre de Paros, marbre rose, lapis-lazuli, obsidienne veinée d'or (qui brille la nuit).
+    - L'aménagement est sauvegardé et visible par les visiteurs de la galerie.
 - **Solde suivi** : on commence à 1 000 jetons, sans recharge gratuite à volonté. Jetons gagnés en jouant,
   avec le bonus du jour (100 à 400 selon la série), le coffre (toutes les 3 h), les missions du jour (3 par jour),
   les niveaux et les succès.
@@ -55,9 +65,9 @@ Raccourcis clavier : `T`/`H` tirer, `R`/`S` rester, `D` doubler, `P` séparer, `
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Tout le jeu (HTML, CSS, JS) |
-| `royaume.js` | L'Olympe en 3D (modèles, shaders du ciel et des nuages, post-traitement, caméra, foudre, jour/nuit, photo) |
+| `royaume.js` | L'Olympe en 3D (modèles, déco, thèmes, aménagement, shaders du ciel et des nuages, post-traitement, caméra, foudre, jour/nuit, photo) |
 | `three.min.js` | Three.js r158 (licence MIT), chargé seulement pour l'Olympe |
-| `visuels/` | 3 visuels de l'Olympe : noob, mid, goat |
+| `visuels/` | Visuels de l'Olympe : noob, mid, goat, et deux Olympes personnalisés (lapis, obsidienne) |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installation comme une app |
 | `sw.js` | Mode hors ligne |
 | `thumb.png` | Aperçu du lien |

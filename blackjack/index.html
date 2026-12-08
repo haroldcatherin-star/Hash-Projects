@@ -139,6 +139,20 @@ button:disabled{cursor:default}
 .item.own{opacity:.65}
 .own em{font-style:normal;font-size:14px;color:var(--win);white-space:nowrap}
 .coll{display:flex;align-items:center;gap:10px;font-size:14px}
+.tabs{display:flex;gap:6px;padding:4px;border-radius:16px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08)}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 15px Outfit;opacity:.75}
+.tabs button[aria-selected="true"]{background:var(--brass);color:var(--rail2);opacity:1}
+.swatch{width:64px;height:64px;flex:none;border-radius:14px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.swatch i:first-child{grid-row:span 2}
+.item.cur{opacity:1;box-shadow:0 0 0 2px var(--win)}
+.item .act.light{background:rgba(255,255,255,.12);color:var(--ink)}
+.etools{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;z-index:3;align-items:center}
+.etools .act{min-height:48px;flex:1;padding-inline:10px;font-size:15px;background:rgba(10,14,40,.72);border-color:rgba(255,255,255,.35);color:#fff}
+.etools .act.go{background:var(--brass);color:var(--rail2)}
+.etools .act:disabled{opacity:.45}
+.ehint{position:absolute;left:10px;right:112px;top:12px;margin:0;font-size:13px;line-height:1.3;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none;z-index:2}
+.stage.editing .shint{display:none}
+.stools .ico[aria-pressed="true"]{background:var(--brass);color:var(--rail2)}
 .coll i{flex:1;height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;display:block}
 .coll i::after{content:"";display:block;height:100%;width:var(--w);background:var(--brass)}
 
@@ -295,7 +309,9 @@ footer.rail{border-top:2px solid var(--brass);padding:10px max(16px,env(safe-are
   </div>
   <div class="scroll felt" id="iscroll">
     <div class="stage tall" id="istage"><div class="r3" id="ihost"></div><div class="r3fall">Chargement de ton Olympe…</div>
-      <div class="stools"><button class="ico" data-a="night" id="nightb" aria-label="Jour ou nuit"></button></div>
+      <div class="stools"><button class="ico" data-a="arrange" id="editb" aria-label="Aménager : déplacer les bâtiments, la déco et les îlots" aria-pressed="false"></button><button class="ico" data-a="night" id="nightb" aria-label="Jour ou nuit"></button></div>
+      <p class="ehint" id="ehint" hidden>Touche un bâtiment ou une déco puis fais-le glisser. Touche un îlot pour le faire tourner autour du tien.</p>
+      <div class="etools" id="etools" hidden></div>
       <div class="visit" id="ivisit" hidden></div>
       <p class="shint">Glisse pour tourner · pince pour zoomer · touche tout</p>
     </div>
@@ -369,6 +385,50 @@ const ITEMS = [
   { id: 'bolt', name: 'Foudre de Zeus', d: 'Touche le ciel ou le sol pour lancer un éclair', p: 35000 },
   { id: 'iris', name: "Arc d'Iris", d: "L'arc-en-ciel de la messagère des dieux", p: 60000 },
 ];
+/* Déco : à acheter en plusieurs exemplaires et à poser où on veut (le modèle 3D est dans royaume.js) */
+const DECOS = [
+  { id: 'laurier', name: 'Laurier en pot', d: 'Un petit arbre aux baies dorées', p: 250 },
+  { id: 'amphore', name: 'Amphore peinte', d: 'Des guerriers noirs sur fond de terre cuite', p: 400 },
+  { id: 'banniere', name: 'Bannière', d: 'Aux couleurs de ton thème, elle flotte au vent', p: 600 },
+  { id: 'brasero', name: 'Brasero', d: 'Un feu de bronze qui éclaire la nuit', p: 800 },
+  { id: 'colonne', name: 'Colonne à la chouette', d: "La chouette d'or d'Athéna veille sur toi", p: 1200 },
+  { id: 'fontaine', name: 'Fontaine', d: 'Deux vasques de marbre et un jet d’eau', p: 1800 },
+  { id: 'lion', name: 'Lion de bronze', d: 'Couché sur son socle, il garde ton Olympe', p: 2500 },
+  { id: 'athena', name: 'Statue d’Athéna', d: 'Casque, lance et bouclier d’or', p: 4000 },
+  { id: 'apollon', name: 'Statue d’Apollon', d: 'Couronne de laurier et lyre d’or', p: 4000 },
+  { id: 'artemis', name: 'Statue d’Artémis', d: 'Son arc, son carquois et le croissant de lune', p: 4000 },
+  { id: 'hermes', name: 'Statue d’Hermès', d: 'Casque ailé et caducée', p: 4500 },
+  { id: 'poseidon', name: 'Statue de Poséidon', d: 'Couronne et trident d’or', p: 5000 },
+];
+const DECO_MAX = 6, DECO_ALL = 30;
+/* Thèmes : la pierre de tout l'Olympe change (sw = couleurs de l'aperçu) */
+const THEMES = [
+  { id: 'marbre', name: 'Marbre de Paros', d: 'Le blanc classique et sa frise bleue', p: 0, sw: ['#f4efe6', '#2f5fa8', '#e2d9c8'] },
+  { id: 'rose', name: 'Marbre rose', d: 'Pierre rosée, frise pourpre, toits en terre cuite', p: 5000, sw: ['#f6e0d8', '#7a2a45', '#c4664a'] },
+  { id: 'lapis', name: 'Lapis-lazuli', d: 'Marbre bleuté veiné de bleu, toits bleu nuit', p: 12000, sw: ['#edf1f8', '#1d3f9e', '#6f8cc8'] },
+  { id: 'obsidienne', name: 'Obsidienne', d: "Pierre noire veinée d'or, qui brille la nuit", p: 25000, sw: ['#2e2c35', '#d9b464', '#f0c35a'] },
+];
+const ISLK = ['main', 'e', 'w'];
+const cnum = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, Math.round(v * 1000) / 1000)) : null; };
+/* L'aménagement (thème, places, îlots, déco), nettoyé : sert pour ta sauvegarde et pour les Olympes de la galerie */
+function cleanCfg(d) {
+  const o = { theme: THEMES.some(t => t.id === (d && d.theme)) ? d.theme : 'marbre', lay: {}, isl: {}, deco: [] };
+  if (!d) return o;
+  if (d.lay && typeof d.lay === 'object') for (const i of ITEMS) {
+    const l = d.lay[i.id]; if (!Array.isArray(l) || !ISLK.includes(l[0])) continue;
+    const x = cnum(l[1], -8, 8), z = cnum(l[2], -8, 8); if (x === null || z === null) continue;
+    o.lay[i.id] = [l[0], x, z, cnum(l[3], -7, 7) || 0];
+  }
+  if (d.isl && typeof d.isl === 'object') for (const k of ['e', 'w']) { const a = cnum(d.isl[k], -4, 4); if (a !== null) o.isl[k] = a; }
+  if (Array.isArray(d.deco)) { const seen = new Set(), per = {};
+    for (const x of d.deco.slice(0, 80)) {
+      if (!x || !DECOS.some(k => k.id === x.k)) continue;
+      const u = Math.round(+x.u); if (!(u > 0) || seen.has(u) || (per[x.k] = (per[x.k] || 0) + 1) > DECO_MAX || o.deco.length >= DECO_ALL) continue;
+      seen.add(u); o.deco.push({ u, k: x.k, i: ISLK.includes(x.i) ? x.i : 'main', x: cnum(x.x, -8, 8) || 0, z: cnum(x.z, -8, 8) || 0, r: cnum(x.r, -7, 7) || 0, p: x.p ? 1 : 0 });
+    } }
+  return o;
+}
+const realmCfg = r => ({ theme: r.theme, lay: r.lay, isl: r.isl, deco: r.deco });
 const NOGOLD = new Set(['islet_e', 'islet_w', 'iris']);
 const goldable = id => !NOGOLD.has(id);
 const goldPrice = i => i.p * 3;
@@ -383,6 +443,7 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const ICO = {
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   cam: '<svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2-3h8l2 3h6v14H3z"/><circle cx="15" cy="12.5" r="4.5"/></svg>',
+  move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
 };
@@ -399,6 +460,8 @@ const ACH = [
   { id: 'rich', t: 'Belle cagnotte', d: 'Atteindre 5 000 jetons', r: 500, ok: s => s.bank >= 5000 },
   { id: 'vip', t: 'Grand joueur', d: 'Débloquer la table Haute mise', r: 1000, ok: s => s.level >= 10 },
   { id: 'legend', t: 'Roi des dieux', d: 'Réunir les 17 éléments de ton Olympe', r: 5000, ok: s => ITEMS.every(i => s.realm.items[i.id]) },
+  { id: 'decor', t: 'Décorateur', d: 'Poser 5 décorations dans ton Olympe', r: 300, ok: s => s.realm.deco.filter(d => d.p).length >= 5 },
+  { id: 'style', t: 'Nouveau style', d: 'Changer la pierre de ton Olympe', r: 500, ok: s => s.realm.theme !== 'marbre' },
 ];
 const MPOOL = [
   { k: 'play', n: [10, 15, 20], base: 100, t: n => `Jouer ${n} mains` },
@@ -412,7 +475,7 @@ const MPOOL = [
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seen = new Set(), shown = new Set();
-let S = null, busy = false, confirmReset = false, confirmBuy = '', sync = 'local';
+let S = null, busy = false, confirmReset = false, confirmBuy = '', sync = 'local', shopTab = 'b', arranging = false, esel = null;
 let R3 = null, r3state = 'load', THUMBS = null, realmKey = '', visit = null, nightOver = null, editName = false, dbh = null, uid = '', dlh = null, kT = 0, lastPhoto = null;
 const gal = { list: null, at: 0, state: 'idle' };
 const isNight = () => nightOver !== null ? nightOver : (h => h >= 20 || h < 7)(new Date().getHours());
@@ -448,7 +511,7 @@ function newShoe() {
 function fresh() {
   return { v: 3, pristine: true, bank: START, xp: 0, level: 1, table: 'salon', screen: 'home', phase: 'bet', chips: [], last: [],
     shoe: newShoe(), dealer: [], hands: [], active: -1, ins: 0, checked: false, insAsked: false, nid: 1, hint: true, sound: true, msg: null,
-    daily: { last: '', streak: 0 }, chest: 0, ach: {}, world: {}, realm: { items: {}, name: '', pub: false }, spent: 0, mis: null,
+    daily: { last: '', streak: 0 }, chest: 0, ach: {}, world: {}, realm: { items: {}, name: '', pub: false, theme: 'marbre', themes: ['marbre'], lay: {}, isl: {}, deco: [], dn: 1 }, spent: 0, mis: null,
     st: { played: 0, won: 0, lost: 0, push: 0, bj: 0, best: START, bigWin: 0, streak: 0, bestStreak: 0, dblWin: 0, splitWin: 0 }, savedAt: 0 };
 }
 function valid(d) { return !!d && typeof d.bank === 'number' && isFinite(d.bank) && Array.isArray(d.shoe) && Array.isArray(d.hands) && Array.isArray(d.dealer) && !!d.st; }
@@ -462,6 +525,11 @@ function normalize(s) {
   if (!s.realm.mig) { for (const k in s.world) if (s.world[k]) for (const id of MIG[k] || []) items[id] = items[id] || { g: 0 }; s.realm.mig = 1; }
   s.realm.items = items;
   if (typeof s.realm.name !== 'string') s.realm.name = '';
+  const c = cleanCfg(s.realm);
+  s.realm.themes = ['marbre', ...THEMES.filter(t => t.p && Array.isArray(s.realm.themes) && s.realm.themes.includes(t.id)).map(t => t.id)];
+  s.realm.theme = s.realm.themes.includes(c.theme) ? c.theme : 'marbre';
+  s.realm.lay = c.lay; s.realm.isl = c.isl; s.realm.deco = c.deco;
+  s.realm.dn = Math.max(Math.round(+s.realm.dn) || 1, ...c.deco.map(d => d.u + 1));
   return s;
 }
 
@@ -679,10 +747,12 @@ function paintStage() {
   for (const el of document.querySelectorAll('.r3fall')) el.textContent = r3state === 'fail' ? "La 3D ne s'affiche pas sur cet appareil. Tes achats restent bien comptés." : 'Chargement de ton Olympe…';
   if (!R3) return;
   R3.setNight(n);
-  const items = visit ? visit.items : S.realm.items, name = visit ? visit.name : realmName(), k = JSON.stringify(items) + name;
-  if (k !== realmKey) { realmKey = k; R3.set(items); R3.setName(name); }
+  const items = visit ? visit.items : S.realm.items, name = visit ? visit.name : realmName(), cj = JSON.stringify(visit ? visit.cfg : realmCfg(S.realm)), k = JSON.stringify(items) + name + cj;
+  if (k !== realmKey) { realmKey = k; R3.set(items, JSON.parse(cj)); R3.setName(name); }
   if (S.screen === 'home') R3.attach($('#hhost'), {});
   else if (S.screen === 'isle') R3.attach($('#ihost'), { tilt: true, ghosts: !visit });
+  const ed = arranging && S.screen === 'isle' && !visit;
+  if (R3.editing !== ed) { R3.editing = ed; R3.edit(ed); }
 }
 function renderTop() {
   setNum($('#hbank'), S.bank); setNum($('#ibank'), S.bank);
@@ -722,6 +792,9 @@ function renderIsle() {
   renderTop();
   const it = S.realm.items, n = ownedN(it), night = isNight();
   const nb = $('#nightb'); nb.innerHTML = night ? ICO.sun : ICO.moon; nb.setAttribute('aria-label', night ? 'Passer au jour' : 'Passer à la nuit');
+  if (visit) arranging = false;
+  const eb = $('#editb'); eb.innerHTML = ICO.move; eb.hidden = !!visit || !R3; eb.setAttribute('aria-pressed', arranging);
+  $('#istage').classList.toggle('editing', arranging); $('#ehint').hidden = !arranging; renderEtools();
   const v = $('#ivisit');
   v.hidden = !visit;
   if (visit) v.innerHTML = `<p>Tu visites<b>${esc(visit.name)}</b></p><button class="act go" data-a="unvisit">Mon Olympe</button>`;
@@ -732,12 +805,19 @@ function renderIsle() {
       : `<div class="isle-tag"><button class="name-btn" data-a="name" aria-label="Renommer ton Olympe"><b>${esc(realmName())}</b>${ICO.pen}</button><small>${rankOf(it)} · valeur ${fmt(S.spent)}</small></div><button class="cash" data-a="photo">${ICO.cam}Photo</button>`;
   if (editName) { const i = $('#nin'); if (i && document.activeElement !== i) { i.focus(); i.select(); } }
   if (visit) { $('#ibody').innerHTML = galleryHTML(); return; }
-  const st = i => !it[i.id] ? 0 : (goldable(i.id) && !it[i.id].g) ? 1 : 2;
-  const list = [...ITEMS].sort((a, b) => st(a) - st(b) || a.p - b.p);
   const nextRank = TITLES.slice().reverse().find(([k]) => k > n);
+  const tab = (t, l) => `<button role="tab" data-a="tab" data-t="${t}" aria-selected="${shopTab === t}">${l}</button>`;
   $('#ibody').innerHTML = `
     <div class="coll"><span>${n} sur ${ITEMS.length}</span><i style="--w:${Math.round(n / ITEMS.length * 100)}%"></i><span>${nextRank ? `${nextRank[1]} dans ${nextRank[0] - n}` : allGold(it) ? 'Tout est en or' : 'Complet : passe tout en or'}</span></div>
-    <p class="note" style="text-align:left">Encaisse tes jetons : ce que tu bâtis dans ton Olympe y reste pour toujours, même si tu perds au tapis. Touche les cercles dorés dans la scène pour choisir où construire.</p>
+    <div class="tabs" role="tablist">${tab('b', 'Bâtiments')}${tab('d', 'Déco')}${tab('t', 'Thèmes')}</div>
+    ${shopTab === 'd' ? decoHTML() : shopTab === 't' ? themesHTML() : buildingsHTML()}
+    ${galleryHTML()}`;
+}
+function buildingsHTML() {
+  const it = S.realm.items;
+  const st = i => !it[i.id] ? 0 : (goldable(i.id) && !it[i.id].g) ? 1 : 2;
+  const list = [...ITEMS].sort((a, b) => st(a) - st(b) || a.p - b.p);
+  return `<p class="note" style="text-align:left">Encaisse tes jetons : ce que tu bâtis dans ton Olympe y reste pour toujours, même si tu perds au tapis. Touche les cercles dorés dans la scène pour choisir quoi construire, puis « Aménager » pour tout déplacer.</p>
     <div class="shop">${list.map(i => {
       const own = it[i.id], gold = own && own.g, need = i.needs && !it[i.needs];
       const price = own ? goldPrice(i) : i.p, afford = S.bank >= price, conf = confirmBuy === (own ? 'g:' : '') + i.id;
@@ -746,8 +826,35 @@ function renderIsle() {
       const right = gold ? '<em>En or</em>' : own && !goldable(i.id) ? '<em>Construit</em>'
         : `<button class="act${afford && !need ? ' go' : ''}" data-a="${own ? 'gold' : 'buy'}" data-id="${i.id}"${afford && !need ? '' : ' disabled'}>${conf ? 'Confirmer' : own ? `<small>En or</small>${fmt(price)}` : fmt(price)}</button>`;
       return `<div class="item${gold || (own && !goldable(i.id)) ? ' own' : ''}${gold ? ' gold' : ''}" data-row="${i.id}"><div class="thumb">${img}</div><div><b>${i.name}</b><small>${desc}</small></div>${right}</div>`;
-    }).join('')}</div>
-    ${galleryHTML()}`;
+    }).join('')}</div>`;
+}
+function decoHTML() {
+  const D = S.realm.deco, full = D.length >= DECO_ALL;
+  const res = D.filter(d => !d.p);
+  return `<p class="note" style="text-align:left">Achète autant de décorations que tu veux (${DECO_MAX} de chaque, ${DECO_ALL} en tout) et pose-les où tu veux avec « Aménager ». ${D.length} sur ${DECO_ALL}.</p>
+    ${res.length ? `<p class="lbl">Ta réserve <small>pas encore posées</small></p><div class="shop">${res.map(d => { const k = DECOS.find(x => x.id === d.k), img = THUMBS && THUMBS['d_' + d.k] ? `<img src="${THUMBS['d_' + d.k]}" alt="">` : '';
+      return `<div class="item"><div class="thumb">${img}</div><div><b>${k.name}</b><small>Dans ta réserve</small></div><button class="act go" data-a="dput" data-u="${d.u}">Poser</button></div>`; }).join('')}</div>` : ''}
+    <div class="shop">${DECOS.map(k => {
+      const n = D.filter(d => d.k === k.id).length, max = n >= DECO_MAX || full, afford = S.bank >= k.p, conf = confirmBuy === 'd:' + k.id;
+      const img = THUMBS && THUMBS['d_' + k.id] ? `<img src="${THUMBS['d_' + k.id]}" alt="">` : '';
+      const right = max ? `<em>${n >= DECO_MAX ? 'Maximum' : 'Plus de place'}</em>` : `<button class="act${afford ? ' go' : ''}" data-a="dbuy" data-id="${k.id}"${afford ? '' : ' disabled'}>${conf ? 'Confirmer' : fmt(k.p)}</button>`;
+      return `<div class="item" data-row="d_${k.id}"><div class="thumb">${img}</div><div><b>${k.name}</b><small>${n ? `${n} dans ton Olympe · ` : ''}${k.d}</small></div>${right}</div>`;
+    }).join('')}</div>`;
+}
+function themesHTML() {
+  const R = S.realm;
+  return `<p class="note" style="text-align:left">Un thème change la pierre de tous tes temples, colonnes et statues. Une fois acheté, il reste à toi : tu peux revenir à un autre quand tu veux.</p>
+    <div class="shop">${THEMES.map(t => {
+      const own = R.themes.includes(t.id), cur = R.theme === t.id, afford = S.bank >= t.p, conf = confirmBuy === 't:' + t.id;
+      const right = cur ? '<em>Actif</em>' : own ? `<button class="act light" data-a="theme" data-id="${t.id}">Choisir</button>`
+        : `<button class="act${afford ? ' go' : ''}" data-a="theme" data-id="${t.id}"${afford ? '' : ' disabled'}>${conf ? 'Confirmer' : fmt(t.p)}</button>`;
+      return `<div class="item${cur ? ' cur' : ''}"><div class="swatch" aria-hidden="true">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</div><div><b>${t.name}</b><small>${t.d}</small></div>${right}</div>`;
+    }).join('')}</div>`;
+}
+function renderEtools() {
+  const el = $('#etools'); el.hidden = !arranging; if (!arranging) return;
+  const s = esel, can = s && s.t !== 'i';
+  el.innerHTML = `<button class="act" data-a="erot"${can ? '' : ' disabled'}>↻ Tourner</button><button class="act" data-a="estore"${s && s.t === 'd' ? '' : ' disabled'}>Ranger</button><button class="act go" data-a="arrange">Terminé</button>`;
 }
 function galleryHTML() {
   let inner;
@@ -762,7 +869,8 @@ function cleanKingdom(id, d) {
   if (!d || typeof d.name !== 'string' || !isFinite(d.value) || !isFinite(d.level) || !d.items || typeof d.items !== 'object') return null;
   const items = {};
   for (const i of ITEMS) if (d.items[i.id] !== undefined && d.items[i.id] !== null) items[i.id] = { g: d.items[i.id] ? 1 : 0 };
-  return { id: String(id), name: d.name.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Olympe sans nom', value: Math.max(0, Math.round(+d.value)), level: Math.max(1, Math.round(+d.level)), items };
+  const cfg = cleanCfg(d); cfg.deco = cfg.deco.filter(x => x.p);
+  return { id: String(id), name: d.name.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Olympe sans nom', value: Math.max(0, Math.round(+d.value)), level: Math.max(1, Math.round(+d.level)), items, cfg };
 }
 async function loadGallery(force) {
   if (!dbh || gal.state === 'load' || (!force && gal.list && Date.now() - gal.at < 60000)) return;
@@ -783,7 +891,9 @@ function pushKingdom() {
   clearTimeout(kT);
   kT = setTimeout(async () => {
     try {
-      await dbh.doc('kingdoms/' + uid).set({ name: realmName(), value: S.spent, level: S.level, items: Object.fromEntries(Object.entries(S.realm.items).map(([k, v]) => [k, v.g ? 1 : 0])), at: Date.now() });
+      const R = S.realm;
+      await dbh.doc('kingdoms/' + uid).set({ name: realmName(), value: S.spent, level: S.level, items: Object.fromEntries(Object.entries(R.items).map(([k, v]) => [k, v.g ? 1 : 0])),
+        theme: R.theme, lay: R.lay, isl: R.isl, deco: R.deco.filter(d => d.p).map(({ u, k, i, x, z, r }) => ({ u, k, i, x, z, r, p: 1 })), at: Date.now() });
       gal.at = 0; if (S.screen === 'isle') loadGallery(true);
     } catch (e) {}
   }, 1200);
@@ -1033,7 +1143,7 @@ function leaveTable() {
 function go(screen) {
   if (busy || midHand()) return;
   if (S.screen === 'game') leaveTable();
-  confirmReset = false; confirmBuy = ''; visit = null; editName = false; S.screen = screen; render();
+  confirmReset = false; confirmBuy = ''; visit = null; editName = false; arranging = false; esel = null; S.screen = screen; render();
   if (screen === 'isle') { loadGallery(); pushKingdom(); }
   const sc = screen === 'home' ? $('#home') : $('#iscroll'); if (sc) sc.scrollTop = 0;
 }
@@ -1065,13 +1175,67 @@ function built(id, msg) {
   else { const r = $('#istage').getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 50); }
   toast(msg); pushKingdom();
 }
+/* ---------- Aménager, déco et thèmes ---------- */
+function arrange(on) {
+  if (visit || !R3) return;
+  arranging = on; esel = null;
+  if (on) { $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); toast('Aménager : touche un élément puis fais-le glisser'); }
+  sfx('chip'); renderIsle(); paintStage();
+}
+function buyDeco(id) {
+  const k = DECOS.find(x => x.id === id), D = S.realm.deco;
+  if (visit || !k || S.bank < k.p || D.filter(d => d.k === id).length >= DECO_MAX || D.length >= DECO_ALL) return;
+  if (confirmBuy !== 'd:' + id) { confirmBuy = 'd:' + id; renderIsle(); return; }
+  confirmBuy = ''; S.bank -= k.p; S.spent += k.p; S.pristine = false;
+  const sp = R3 && R3.freeSpot(id), d = { u: S.realm.dn++, k: id, i: 'main', x: 0, z: 0, r: 0, p: 0 };
+  if (sp) Object.assign(d, sp, { p: 1 });
+  D.push(d); sfx('coin'); buzz([15, 30, 15]); checkAch();
+  if (sp) { arranging = true; render(); R3.select({ t: 'd', u: d.u }); $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); toast(`${k.name} : posé. Fais-le glisser où tu veux`); }
+  else { render(); toast(`${k.name} : plus de place, il t'attend dans ta réserve`); }
+  pushKingdom();
+}
+function putDeco(u) {
+  const d = S.realm.deco.find(x => x.u === u); if (visit || !d || d.p || !R3) return;
+  const sp = R3.freeSpot(d.k); if (!sp) { toast('Plus de place : range une autre déco d\'abord'); return; }
+  Object.assign(d, sp, { p: 1 }); S.pristine = false; checkAch(); arranging = true; render(); R3.select({ t: 'd', u });
+  $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); sfx('chip'); pushKingdom();
+}
+function storeDeco() {
+  const d = esel && esel.t === 'd' && S.realm.deco.find(x => x.u === esel.u); if (!d) return;
+  d.p = 0; esel = null; S.pristine = false; sfx('chip'); toast('Rangé dans ta réserve (onglet Déco)'); render(); pushKingdom();
+}
+function pickTheme(id) {
+  const t = THEMES.find(x => x.id === id), R = S.realm; if (visit || !t || R.theme === id) return;
+  if (!R.themes.includes(id)) {
+    if (S.bank < t.p) return;
+    if (confirmBuy !== 't:' + id) { confirmBuy = 't:' + id; renderIsle(); return; }
+    confirmBuy = ''; S.bank -= t.p; S.spent += t.p; R.themes.push(id); sfx('coin'); setTimeout(() => sfx('level'), 150); buzz([15, 30, 15]);
+  } else sfx('chime');
+  R.theme = id; S.pristine = false; checkAch(); render();
+  $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  toast(`${t.name} : tout ton Olympe change de pierre`); pushKingdom();
+  if (R3) setTimeout(() => { try { THUMBS = R3.thumbs(); } catch (e) {} if (S.screen === 'isle') renderIsle(); }, 400);
+}
+/* Ce que le moteur 3D a déplacé (glisser, tourner) : on l'enregistre */
+function onEdit(e) {
+  if (visit) return;
+  const R = S.realm;
+  if (e.t === 'b') R.lay[e.id] = [e.i, e.x, e.z, e.r];
+  else if (e.t === 'i') R.isl[e.id] = e.a;
+  else if (e.t === 'd') { const d = R.deco.find(x => x.u === e.u); if (d) Object.assign(d, { i: e.i, x: e.x, z: e.z, r: e.r }); }
+  S.pristine = false; save(); pushKingdom();
+}
+function onSelect(s) {
+  esel = s; renderEtools();
+  if (s) { sfx('chip'); buzz(8); }
+}
 /* Touché un cercle doré dans la scène : on prépare l'achat dans la liste */
 function onGhost(id) {
   if (visit || S.screen !== 'isle') return;
   const i = ITEMS.find(x => x.id === id); if (!i || S.realm.items[id]) return;
   sfx('chip');
   if (S.bank < i.p) { toast(`${i.name} : il te manque ${fmt(i.p - S.bank)} jetons`); return; }
-  confirmBuy = id; renderIsle();
+  confirmBuy = id; shopTab = 'b'; renderIsle();
   const row = document.querySelector(`[data-row="${id}"]`);
   if (row) row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
   toast(`${i.name} : ${fmt(i.p)} jetons, touche Confirmer`);
@@ -1123,7 +1287,7 @@ document.addEventListener('click', e => {
   if (b.disabled) return;
   audio();
   const a = b.dataset.a, t = tbl();
-  if (a !== 'buy' && a !== 'gold' && confirmBuy) confirmBuy = '';
+  if (!['buy', 'gold', 'dbuy', 'theme'].includes(a) && confirmBuy) confirmBuy = '';
   if (a === 'chip') { const v = +b.dataset.v; if (S.phase === 'bet' && S.bank >= v && betSum() + v <= t.max) { S.bank -= v; S.chips.push(v); sfx('chip'); render(); } }
   else if (a === 'undo') { if (S.phase === 'bet' && S.chips.length) { S.bank += S.chips.pop(); sfx('chip'); render(); } }
   else if (a === 'clear') { S.bank += betSum(); S.chips = []; render(); }
@@ -1145,10 +1309,17 @@ document.addEventListener('click', e => {
   else if (a === 'gold') goldUp(b.dataset.id);
   else if (a === 'night') { nightOver = !isNight(); sfx('chime'); render(); }
   else if (a === 'photo') photo();
+  else if (a === 'tab') { shopTab = b.dataset.t; confirmBuy = ''; renderIsle(); }
+  else if (a === 'dbuy') buyDeco(b.dataset.id);
+  else if (a === 'dput') putDeco(+b.dataset.u);
+  else if (a === 'theme') pickTheme(b.dataset.id);
+  else if (a === 'arrange') arrange(!arranging);
+  else if (a === 'erot') { if (R3 && esel) { R3.rotate(); sfx('chip'); } }
+  else if (a === 'estore') storeDeco();
   else if (a === 'psave') savePhoto();
   else if (a === 'name') { editName = true; renderIsle(); }
   else if (a === 'pub') { S.realm.pub = !S.realm.pub; S.pristine = false; b.setAttribute('aria-pressed', S.realm.pub); if (S.realm.pub) { pushKingdom(); toast('Ton Olympe est dans la galerie'); } else { hideKingdom(); toast('Ton Olympe est retiré de la galerie'); } save(); }
-  else if (a === 'visit') { const k = gal.list && gal.list[+b.dataset.i]; if (k) { visit = { ...k, items: { ...k.items } }; confirmBuy = ''; render(); $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); sfx('whoosh'); } }
+  else if (a === 'visit') { const k = gal.list && gal.list[+b.dataset.i]; if (k) { visit = { ...k, items: { ...k.items }, cfg: JSON.parse(JSON.stringify(k.cfg)) }; arranging = false; esel = null; confirmBuy = ''; render(); $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); sfx('whoosh'); } }
   else if (a === 'unvisit') { visit = null; render(); }
   else if (a === 'fxok') nextFx();
   else if (a === 'hint') { S.hint = !S.hint; b.setAttribute('aria-pressed', S.hint); render(); }
@@ -1270,7 +1441,7 @@ const loadScript = src => new Promise((res, rej) => { const el = document.create
 async function boot3D() {
   try { if (!window.THREE) await loadScript('three.min.js'); if (!window.Royaume) await loadScript('royaume.js'); }
   catch (e) { r3state = 'fail'; paintStage(); return; }
-  const ok = window.Royaume && window.Royaume.init({ onTap: id => { const k = TAPSFX[id]; if (k) sfx(k); buzz(8); }, onGhost, onSky() {}, sfx: k => sfx(k) });
+  const ok = window.Royaume && window.Royaume.init({ onTap: id => { const k = TAPSFX[id]; if (k) sfx(k); buzz(8); }, onGhost, onSky() {}, onEdit, onSelect, sfx: k => sfx(k === 'place' ? 'chip' : k === 'deco' ? 'chime' : k) });
   if (!ok) { r3state = 'fail'; paintStage(); return; }
   R3 = window.Royaume; r3state = 'ok'; realmKey = '';
   R3.setNightNow(isNight()); paintStage();
