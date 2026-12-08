@@ -12,14 +12,19 @@ Projet séparé de Fonsai : il n'est pas inclus dans le build du site.
 
 ## Progression
 
-- **Accueil** : solde, niveau, bonus du jour, choix de la table, statistiques et succès.
-- **Solde suivi** : on commence à 1 000 jetons, sans recharge gratuite à volonté. On gagne des jetons en jouant,
-  avec le bonus du jour (100 à 400 selon la série de jours), en montant de niveau et avec les succès.
-  Si le solde tombe sous 5, l'« aide de la maison » donne 200 jetons, au plus une fois toutes les 4 heures.
-- **Niveaux** : chaque main rapporte de l'XP (10, +10 si gagnée, +25 pour un blackjack) ; chaque niveau donne des jetons.
-- **Tables** : Le Salon (5–100), Le Club (25–500, niveau 3), Prestige (100–2 000, niveau 6), Haute mise (500–10 000, niveau 10).
-- **Sauvegarde** : sur l'appareil (localStorage) et, dans Claude, sur le compte de la personne (capacité `db`),
-  pour retrouver le même solde partout. Une main interrompue (page rechargée) reprend là où elle en était.
+- **Accueil** : barre de solde et de niveau, **ton île** en grand, bouton Jouer, tapis de table qui défilent,
+  coffre, bonus du jour et missions du jour. Statistiques, succès et réglages dans le profil.
+- **Ton île (encaisser)** : on dépense ses jetons pour poser 13 éléments dessinés (palmier, feu de camp,
+  cabane, jardin, ponton, moulin, phare, villa, montgolfière, casino doré, yacht, As géant, feu d'artifice).
+  Ils restent pour toujours, même si on perd ensuite au tapis. L'île change de rang en se remplissant.
+- **Solde suivi** : on commence à 1 000 jetons, sans recharge gratuite à volonté. Jetons gagnés en jouant,
+  avec le bonus du jour (100 à 400 selon la série), le coffre (toutes les 3 h), les missions du jour (3 par jour),
+  les niveaux et les succès.
+- **Niveaux** : chaque main rapporte de l'XP (10, +10 si gagnée, +25 pour un blackjack), multipliée par la série
+  de victoires (jusqu'à ×2). Les tables se débloquent aux niveaux 3, 6 et 10.
+- **Sons** synthétisés (aucun fichier), jetons qui volent vers le solde, confettis aux montées de niveau.
+- **Sauvegarde** : sur l'appareil (localStorage) et, dans Claude, sur le compte de la personne (capacité `db`).
+  Une main interrompue (page rechargée) reprend là où elle en était.
 
 ## Règles de la table
 
