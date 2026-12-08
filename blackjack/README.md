@@ -27,6 +27,10 @@ Projet séparé de Fonsai : il n'est pas inclus dans le build du site.
   - Rang selon le nombre d'éléments : Mortel, Héros, Demi-dieu, Titan, Dieu, Dieu de l'Olympe, Roi des dieux,
     puis « Zeus en personne » quand tout est en or.
   - Les anciens achats de l'île sont convertis en éléments de l'Olympe : rien n'est perdu.
+  - **Rendu** : ciel en shader (soleil couchant, étoiles et voie lactée la nuit), mer de nuages animée sous les îles
+    (avec l'ombre des îlots), cumulus en volume qui dérivent, herbe qui ondule, marbre veiné, poussière dorée
+    (lucioles la nuit), colombes. Post-traitement : bloom, rayons de soleil, tonemapping ACES, étalonnage, vignette.
+    Sans WebGL2, un rendu plus simple prend le relais ; la résolution baisse toute seule si le téléphone peine.
 - **Solde suivi** : on commence à 1 000 jetons, sans recharge gratuite à volonté. Jetons gagnés en jouant,
   avec le bonus du jour (100 à 400 selon la série), le coffre (toutes les 3 h), les missions du jour (3 par jour),
   les niveaux et les succès.
@@ -51,7 +55,7 @@ Raccourcis clavier : `T`/`H` tirer, `R`/`S` rester, `D` doubler, `P` séparer, `
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Tout le jeu (HTML, CSS, JS) |
-| `royaume.js` | L'Olympe en 3D (modèles, caméra, foudre, jour/nuit, photo) |
+| `royaume.js` | L'Olympe en 3D (modèles, shaders du ciel et des nuages, post-traitement, caméra, foudre, jour/nuit, photo) |
 | `three.min.js` | Three.js r158 (licence MIT), chargé seulement pour l'Olympe |
 | `visuels/` | 3 visuels de l'Olympe : noob, mid, goat |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installation comme une app |
