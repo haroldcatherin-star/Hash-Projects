@@ -12,11 +12,21 @@ Projet séparé de Fonsai : il n'est pas inclus dans le build du site.
 
 ## Progression
 
-- **Accueil** : barre de solde et de niveau, **ton île** en grand, bouton Jouer, tapis de table qui défilent,
+- **Accueil** : barre de solde et de niveau, **ton Olympe en 3D** en grand, bouton Jouer, tapis de table qui défilent,
   coffre, bonus du jour et missions du jour. Statistiques, succès et réglages dans le profil.
-- **Ton île (encaisser)** : on dépense ses jetons pour poser 13 éléments dessinés (palmier, feu de camp,
-  cabane, jardin, ponton, moulin, phare, villa, montgolfière, casino doré, yacht, As géant, feu d'artifice).
-  Ils restent pour toujours, même si on perd ensuite au tapis. L'île change de rang en se remplissant.
+- **Ton Olympe (encaisser)** : un mont Olympe grec qui flotte au-dessus des nuages, en 3D (`royaume.js`, Three.js).
+  On dépense ses jetons pour y bâtir 17 éléments : oliviers, vasques de feu, autel d'Hestia, jardin des Hespérides,
+  source sacrée, théâtre, colonne d'Hélios, îlot de l'Aube, temple des Muses, Pégase, casino de l'Olympe, trirème,
+  îlot du Couchant, As géant, temple de Zeus, foudre de Zeus, arc-en-ciel d'Iris.
+  Ils restent pour toujours, même si on perd ensuite au tapis.
+  - On le fait tourner au doigt, on pince pour zoomer, et chaque élément réagit quand on le touche
+    (la foudre tombe là où on touche le ciel une fois la foudre de Zeus achetée).
+  - Chaque élément peut passer **en or** (3 fois son prix). Jour et nuit suivent l'heure, ou le bouton lune.
+  - On peut **nommer** son Olympe, en faire une **photo** à partager (1080×1350) et, si on le veut,
+    le montrer dans la **galerie** classée par valeur (capacité `db`, visible des personnes qui ont le lien).
+  - Rang selon le nombre d'éléments : Mortel, Héros, Demi-dieu, Titan, Dieu, Dieu de l'Olympe, Roi des dieux,
+    puis « Zeus en personne » quand tout est en or.
+  - Les anciens achats de l'île sont convertis en éléments de l'Olympe : rien n'est perdu.
 - **Solde suivi** : on commence à 1 000 jetons, sans recharge gratuite à volonté. Jetons gagnés en jouant,
   avec le bonus du jour (100 à 400 selon la série), le coffre (toutes les 3 h), les missions du jour (3 par jour),
   les niveaux et les succès.
@@ -41,6 +51,9 @@ Raccourcis clavier : `T`/`H` tirer, `R`/`S` rester, `D` doubler, `P` séparer, `
 | Fichier | Rôle |
 |---|---|
 | `index.html` | Tout le jeu (HTML, CSS, JS) |
+| `royaume.js` | L'Olympe en 3D (modèles, caméra, foudre, jour/nuit, photo) |
+| `three.min.js` | Three.js r158 (licence MIT), chargé seulement pour l'Olympe |
+| `visuels/` | 3 visuels de l'Olympe : noob, mid, goat |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installation comme une app |
 | `sw.js` | Mode hors ligne |
 | `thumb.png` | Aperçu du lien |

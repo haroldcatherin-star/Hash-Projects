@@ -1,6 +1,6 @@
 // Mode hors ligne : garde la page et ses icônes en cache, réseau d'abord pour avoir la dernière version.
-const CACHE = "blackjack-v1";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const CACHE = "blackjack-v2";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "three.min.js", "royaume.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

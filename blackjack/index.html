@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Blackjack</title>
-<meta name="claude:search" content="Jeu de blackjack pour téléphone, sans publicité, avec jetons virtuels sauvegardés. On joue sur des tapis de feutre, puis on encaisse ses jetons pour construire une petite île dessinée : palmier, moulin, phare, villa, casino doré, yacht. Missions du jour, coffre, niveaux et succès ; aussi appelé vingt-et-un ou jeu de cartes de casino.">
+<meta name="claude:search" content="Jeu de blackjack pour téléphone, sans publicité, avec jetons virtuels sauvegardés. On joue sur des tapis de feutre, puis on encaisse ses jetons pour bâtir son Olympe en 3D au-dessus des nuages : temples de marbre, Pégase, trirème volante, foudre de Zeus, versions en or. Carte photo, galerie et classement ; missions du jour, coffre, niveaux et succès ; aussi appelé vingt-et-un.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3a0f19">
@@ -18,10 +18,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE  occasion : un casino de poche qui débouche sur une île à soi, joyeux et soigné
-   IDEA   on gagne au tapis, on encaisse sur son île : chaque gain devient un bâtiment qui reste
-   PICTURE l'île dessinée (ciel, mer, plage) qui se remplit ; au jeu, la table entière
-   COLOUR feutre de la table, cuir bordeaux #3a0f19, laiton #d9b464, mer #1f93a8, sable #f3dca2
+/* VOICE  occasion : un casino de poche qui débouche sur un Olympe à soi, joyeux et soigné
+   IDEA   on gagne au tapis, on encaisse dans son Olympe : chaque gain devient un temple qui reste
+   PICTURE l'Olympe en 3D au-dessus des nuages, qui se remplit et passe à l'or ; au jeu, la table entière
+   COLOUR feutre de la table, cuir bordeaux #3a0f19, laiton #d9b464, marbre #f4efe6, bleu grec #2f5fa8
    TYPE   Limelight (lettrage art déco) + Outfit (chiffres, boutons)
    LAYOUT accueil : barre de solde, île pleine largeur, gros bouton Jouer, tapis qui défilent, coffre et missions */
 :root{color-scheme:dark;--felt:#0f6b47;--rail:#3a0f19;--rail2:#240810;--brass:#d9b464;--ink:#f6f1e4;--red:#c8102e;--blk:#15171c;--win:#f3d27a;--lose:#ff9b9b}
@@ -47,37 +47,32 @@ button:disabled{cursor:default}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .ring b{font:800 17px Outfit;color:var(--brass)}
 
-/* ---------- Île ---------- */
-.stage{position:relative;width:100%;aspect-ratio:400/280;max-height:440px;background:linear-gradient(180deg,#7fcbe3 0%,#bde6ee 30%,#fbe0b9 53.6%,#3db4c4 53.6%,#2198ac 76%,#11687c 100%);overflow:hidden}
-.stage>div{position:absolute;inset:0}
-.stage svg{width:100%;height:100%;display:block}
-.isle-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,#0f6176,#0a4554);border-bottom:2px solid var(--brass)}
-.isle-tag{line-height:1.2}
-.isle-tag b{display:block;font:20px/1.1 Limelight,serif;font-weight:400}
+/* ---------- Olympe 3D ---------- */
+.stage{position:relative;width:100%;aspect-ratio:5/4;max-height:min(460px,56vh);background:linear-gradient(180deg,#3f8fdc 0%,#8cc6f0 45%,#f3e7cf 82%);overflow:hidden;transition:background .8s}
+.stage.night{background:linear-gradient(180deg,#070b24 0%,#17204a 50%,#25305c 80%)}
+.stage.tall{aspect-ratio:auto;height:min(64vh,640px);max-height:none}
+.r3{position:absolute;inset:0}
+.r3fall{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font:600 15px Outfit;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);pointer-events:none;transition:opacity .4s}
+.stage.on .r3fall{opacity:0}
+.stools{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:2}
+.stools .ico{background:rgba(10,14,40,.45);border-color:rgba(255,255,255,.35);color:#fff}
+.shint{position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
+.visit{position:absolute;left:10px;right:62px;top:10px;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:14px;background:rgba(36,8,16,.88);border:1px solid rgba(217,180,100,.6);z-index:3}
+.visit p{flex:1;margin:0;font-size:13px;line-height:1.2}
+.visit b{display:block;font:17px/1.15 Limelight,serif;font-weight:400;color:var(--win);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visit .act{min-height:44px;font-size:14px;padding-inline:12px}
+.isle-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,#2f5fa8,#1d3d75);border-bottom:2px solid var(--brass);min-height:72px}
+.isle-tag{line-height:1.2;flex:1}
+.isle-tag b{display:block;font:20px/1.1 Limelight,serif;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .isle-tag small{font-size:13px;opacity:.9}
+.name-btn{background:none;border:0;padding:4px 0;min-height:36px;display:flex;align-items:center;gap:8px;max-width:100%;text-align:left}
+.name-btn svg{width:16px;height:16px;flex:none;opacity:.85}
+.name-in{display:flex;gap:8px;align-items:center;flex:1}
+.name-in input{flex:1;font:600 17px Outfit;padding:10px 12px;border-radius:12px;border:1px solid var(--brass);background:rgba(0,0,0,.3);color:var(--ink);user-select:text;-webkit-user-select:text}
+.name-in .act{min-height:46px;padding-inline:16px}
 .cash{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 16px 6px 8px;border-radius:99px;border:0;background:var(--brass);color:var(--rail2);font:800 16px Outfit;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 .cash .chip{pointer-events:none}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 9s linear infinite}
-.flame{transform-box:fill-box;transform-origin:50% 100%;animation:flick .5s ease-in-out infinite alternate}
-.bob{animation:bob 3s ease-in-out infinite}
-.float{animation:float 5s ease-in-out infinite}
-.glow{animation:glow 2.4s ease-in-out infinite}
-.twinkle{animation:tw 1.6s ease-in-out infinite}
-.fw{transform-box:fill-box;transform-origin:center;animation:fw 2.4s ease-out infinite;opacity:0}
-.drift{animation:drift 14s ease-in-out infinite alternate}
-.popin{transform-box:fill-box;transform-origin:50% 100%;animation:popin .7s cubic-bezier(.2,1.5,.4,1)}
-.hint{transform-box:fill-box;transform-origin:center;animation:hint 1.8s ease-in-out infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes flick{to{transform:scale(.88,1.1)}}
-@keyframes bob{50%{transform:translateY(2px)}}
-@keyframes float{50%{transform:translateY(-6px)}}
-@keyframes glow{50%{opacity:.15}}
-@keyframes tw{50%{opacity:.3}}
-@keyframes fw{0%{transform:scale(.1);opacity:0}12%{opacity:1}55%{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
-@keyframes drift{to{transform:translateX(14px)}}
-@keyframes popin{from{transform:scale(0)}}
-@keyframes hint{50%{opacity:.35;transform:scale(.8)}}
-
+.cash svg{width:30px;height:22px}
 /* ---------- Accueil ---------- */
 .wrap{max-width:600px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px);display:grid;gap:18px}
 .cta{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;width:100%;min-height:72px;padding:10px 22px;border:0;border-radius:20px;background:linear-gradient(180deg,#e8c777,#c99d45);color:var(--rail2);box-shadow:0 5px 0 #8a6424,0 12px 24px rgba(0,0,0,.35);transition:transform .1s,box-shadow .1s}
@@ -122,8 +117,21 @@ button:disabled{cursor:default}
 /* ---------- Écran de l'île ---------- */
 .shop{display:grid;gap:8px}
 .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06)}
-.thumb{width:64px;height:64px;flex:none;border-radius:14px;background:linear-gradient(180deg,#bfe7ee,#fbe0b9 70%,#f3dca2);display:grid;place-items:center;overflow:hidden}
-.thumb svg{width:56px;height:56px}
+.thumb{width:64px;height:64px;flex:none;border-radius:14px;background:linear-gradient(180deg,#8cc6f0,#f3e7cf);display:grid;place-items:center;overflow:hidden}
+.thumb img{width:62px;height:62px;display:block}
+.item.gold .thumb{box-shadow:0 0 0 2px var(--win)}
+.item .act small{display:block;font-size:12px;font-weight:600;opacity:.85}
+.grow{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.grow+.grow{border-top:1px solid rgba(255,255,255,.08)}
+.grow .rk{font:800 18px Outfit;color:var(--brass);width:26px;text-align:center;flex:none}
+.grow>div{flex:1}
+.grow b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow small{font-size:13px;opacity:.8}
+.grow.me{background:rgba(217,180,100,.14)}
+.grow .act{flex:none;min-height:44px;padding-inline:14px}
+.sw small{display:block;font-size:13px;opacity:.75;margin-top:2px}
+.fxcard.photo{width:min(380px,100%);padding:14px 14px 16px}
+.fxcard.photo img{width:100%;display:block;border-radius:14px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 .item>div:not(.thumb){flex:1}
 .item b{display:block;font-size:16px}
 .item small{font-size:13px;opacity:.8}
@@ -137,6 +145,7 @@ button:disabled{cursor:default}
 /* ---------- Jeu ---------- */
 .screen{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #isle.screen{grid-template-rows:auto minmax(0,1fr)}
+.fx{overflow:auto}
 .left{display:flex;align-items:center;gap:10px;flex:1}
 .bank small{display:block;font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bank b{font:800 clamp(20px,6vw,27px)/1 Outfit;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -251,7 +260,7 @@ footer.rail{border-top:2px solid var(--brass);padding:10px max(16px,env(safe-are
 .prow .act{flex:1}
 @media(max-height:640px){.zone{--cw:clamp(50px,14vw,76px)}.zone.multi{--cw:clamp(40px,10vw,62px)}.mid{min-height:70px}.spot{width:108px;height:108px}.ctl{min-height:130px}}
 @media(min-width:700px){main{padding-inline:8vw}.tbl{flex-basis:200px}}
-@media(prefers-reduced-motion:reduce){.card.in,.card.flip,.banner,.panel,.fxcard,.spin,.flame,.bob,.float,.glow,.twinkle,.drift,.popin,.hint,.perk.ready{animation:none}.fw{animation:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.card.in,.card.flip,.banner,.panel,.fxcard,.perk.ready{animation:none}}
 </style>
 </head>
 <body>
@@ -272,23 +281,25 @@ footer.rail{border-top:2px solid var(--brass);padding:10px max(16px,env(safe-are
     <h1 class="mark">Blackjack</h1>
     <div class="purse"><i class="chip sm c1000"></i><b id="hbank">1 000</b></div>
   </div>
-  <div class="stage" id="hstage">
-    <div id="hscene"></div>
-  </div>
+  <div class="stage" id="hstage"><div class="r3" id="hhost"></div><div class="r3fall">Chargement de ton Olympe…</div></div>
   <div class="isle-bar"><div class="isle-tag" id="htag"></div><button class="cash" data-a="isle"><i class="chip mini c500"></i>Encaisser</button></div>
   <div class="wrap" id="hbody"></div>
 </section>
 
-<!-- ===== Île ===== -->
+<!-- ===== Ton Olympe ===== -->
 <section id="isle" class="screen" hidden>
   <div class="bar rail">
     <button class="ico" data-a="home" aria-label="Retour à l'accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <h1 class="mark">Ton île</h1>
+    <h1 class="mark">Ton Olympe</h1>
     <div class="purse"><i class="chip sm c1000"></i><b id="ibank">1 000</b></div>
   </div>
   <div class="scroll felt" id="iscroll">
-    <div class="stage"><div id="iscene"></div></div>
-    <div class="isle-bar"><div class="isle-tag" id="itag"></div></div>
+    <div class="stage tall" id="istage"><div class="r3" id="ihost"></div><div class="r3fall">Chargement de ton Olympe…</div>
+      <div class="stools"><button class="ico" data-a="night" id="nightb" aria-label="Jour ou nuit"></button></div>
+      <div class="visit" id="ivisit" hidden></div>
+      <p class="shint">Glisse pour tourner · pince pour zoomer · touche tout</p>
+    </div>
+    <div class="isle-bar" id="ibar"></div>
     <div class="wrap" id="ibody"></div>
   </div>
 </section>
@@ -338,75 +349,43 @@ const TABLES = [
   { id: 'haute', name: 'Haute mise', min: 500, max: 10000, chips: [500, 1000, 5000], lvl: 10, felt: '#4a2a6e' },
 ];
 
-/* ---------- L'île : chaque élément est dessiné à l'origine (0,0 = pied), puis posé à (x,y) ---------- */
-const burst = (r, col) => Array.from({ length: 12 }, (_, i) => {
-  const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a), f = v => v.toFixed(1);
-  return `<path d="M${f(c * r * .35)} ${f(s * r * .35)}L${f(c * r)} ${f(s * r)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${f(c * r * 1.18)}" cy="${f(s * r * 1.18)}" r="1.5" fill="${col}"/>`;
-}).join('');
-const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-const planks = Array.from({ length: 6 }, (_, k) => {
-  const t = (k + 1) / 7, p = lerp([-30, -2], [26, -14], t), q = lerp([-12, 6], [44, -6], t);
-  return `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke="#8f6236" stroke-width="1"/>`;
-}).join('');
-const flowers = [[-18, -3], [-10, -5], [-2, -6], [8, -5], [17, -3], [-14, 1], [-5, 0], [4, 1], [13, 0], [0, -2], [-21, 0]]
-  .map(([x, y], i) => `<circle cx="${x}" cy="${y + 1.5}" r="2.4" fill="#3f8f3a"/><circle cx="${x}" cy="${y - 1}" r="2.6" fill="${['#ff5d7d', '#ffd166', '#fff', '#ff9f43', '#c77dff'][i % 5]}"/>`).join('');
+/* ---------- Ton Olympe : le catalogue (la 3D est dans royaume.js) ---------- */
 const ITEMS = [
-  { id: 'palm', name: 'Palmier', d: "De l'ombre pour la sieste", p: 150, x: 40, y: 190, s: .8, flip: 1, vb: '-56 -98 92 104',
-    svg: `<ellipse rx="14" ry="4" fill="#000" opacity=".18"/><path d="M-3 0C-2-22 2-44 10-62L15-60C8-42 4-20 4 0Z" fill="#a0703c"/><path d="M1 0C2-20 6-42 13-60" stroke="#7c5126" stroke-width="1.5" fill="none" opacity=".6"/><g fill="#3f9a4a"><path d="M12-62C-2-74-20-70-30-56C-16-64-2-64 12-62Z"/><path d="M12-62C26-76 44-72 54-58C40-66 26-66 12-62Z"/><path d="M12-62C4-80 14-92 26-94C18-86 14-76 12-62Z"/></g><g fill="#62bd5a"><path d="M12-62C0-66-14-60-22-46C-10-56 0-58 12-62Z"/><path d="M12-62C24-66 38-60 46-46C34-56 24-58 12-62Z"/></g><circle cx="9" cy="-58" r="3.5" fill="#6b4423"/><circle cx="15" cy="-57" r="3.5" fill="#7a4e2a"/>` },
-  { id: 'fire', name: 'Feu de camp', d: 'Il crépite toute la nuit', p: 250, x: 200, y: 196, s: 1, vb: '-22 -36 44 42',
-    svg: `<ellipse rx="15" ry="4" fill="#000" opacity=".18"/><g fill="#8d949a"><circle cx="-11" cy="-1" r="3"/><circle cx="11" cy="-1" r="3"/><circle cx="-6" cy="2" r="3"/><circle cx="6" cy="2" r="3"/></g><path d="M-9-2L9-6" stroke="#6b4423" stroke-width="4" stroke-linecap="round"/><path d="M-9-6L9-2" stroke="#8a5a2e" stroke-width="4" stroke-linecap="round"/><g class="flame"><path d="M0-4C-9-10-7-22 0-32C1-24 8-22 7-12C7-8 4-5 0-4Z" fill="#ff7b1c"/><path d="M0-5C-4-9-3-16 1-22C2-16 5-14 4-9C4-7 2-6 0-5Z" fill="#ffd24a"/></g>` },
-  { id: 'hut', name: 'Cabane de plage', d: 'Ton premier toit', p: 400, x: 108, y: 192, s: .9, vb: '-32 -52 62 58',
-    svg: `<ellipse cy="2" rx="30" ry="6" fill="#000" opacity=".16"/><rect x="-22" y="-26" width="30" height="26" fill="#ecca90"/><path d="M8-26L22-21V3L8 0Z" fill="#cfa46a"/><rect x="-13" y="-17" width="9" height="17" rx="1" fill="#6b4423"/><path d="M12-17L18-15V-9L12-11Z" fill="#6b4423" opacity=".75"/><path d="M-27-24H12L-7-47Z" fill="#dc9d41"/><path d="M-7-47L24-40L27-20L12-24Z" fill="#b4732a"/><path d="M-21-28H7M-16-34H2M-11-40H-3" stroke="#b4732a" stroke-width="1.5"/>` },
-  { id: 'garden', name: 'Jardin fleuri', d: 'Des fleurs de toutes les couleurs', p: 600, x: 262, y: 204, s: 1, vb: '-30 -16 60 26',
-    svg: `<ellipse rx="27" ry="9" fill="#6b4a33"/><ellipse cy="-1.5" rx="25" ry="7.5" fill="#7d5a3e"/>${flowers}` },
-  { id: 'dock', name: 'Ponton et barque', d: 'Pour aller pêcher au large', p: 900, x: 318, y: 208, s: 1, vb: '-34 -22 102 38',
-    svg: `<path d="M-30 4L26-8L48 0L-8 12Z" fill="#000" opacity=".12"/><path d="M-12 6L44-6V-2L-12 10Z" fill="#8f6236"/><path d="M-30-2L26-14L44-6L-12 6Z" fill="#c08a52"/>${planks}<rect x="-13" y="5" width="3" height="9" fill="#6b4423"/><rect x="42" y="-6" width="3" height="9" fill="#6b4423"/><g transform="translate(54 8)"><g class="bob"><path d="M-14-4H14L9 4H-9Z" fill="#d9453b"/><path d="M-14-4H14" stroke="#fff" stroke-width="1.5"/><path d="M-2-4L4-13" stroke="#8f6236" stroke-width="1.5"/></g></g>` },
-  { id: 'windmill', name: 'Moulin', d: 'Ses ailes tournent au vent', p: 1400, x: 92, y: 150, s: .9, vb: '-38 -94 76 100',
-    svg: `<ellipse rx="16" ry="4" fill="#000" opacity=".18"/><path d="M-12 0L-8-52H8L12 0Z" fill="#f6efe2"/><path d="M2-52H8L12 0H3Z" fill="#ddd2be"/><path d="M-4 0V-11A4 4 0 0 1 4-11V0Z" fill="#6b4423"/><rect x="-3" y="-34" width="6" height="8" rx="3" fill="#7fb3c9"/><path d="M-11-51Q0-68 11-51Z" fill="#b5523b"/><g class="spin"><g fill="#fffaf0" stroke="#b9a98f" stroke-width="1">${[0, 90, 180, 270].map(a => `<path transform="rotate(${a} 0 -56)" d="M-1-56L-5-90H5L1-56Z"/>`).join('')}</g><circle cy="-56" r="3" fill="#6b4423"/></g>` },
-  { id: 'lighthouse', name: 'Phare', d: 'Il guide les bateaux la nuit', p: 2200, x: 338, y: 158, s: .95, vb: '-20 -92 40 98',
-    svg: `<ellipse rx="17" ry="5" fill="#000" opacity=".18"/><path d="M-14 0Q-12-9 0-9Q12-9 14 0Z" fill="#8d949a"/><path d="M-10-4L-6-64H6L10-4Z" fill="#fff"/><path d="M-9.2-16L-8.4-28H8.4L9.2-16Z" fill="#d9453b"/><path d="M-7.6-40L-6.8-52H6.8L7.6-40Z" fill="#d9453b"/><path d="M2-64H6L10-4H3Z" fill="#000" opacity=".1"/><rect x="-9" y="-67" width="18" height="3" fill="#3a3f45"/><circle class="glow" cy="-72" r="16" fill="#fff3b0" opacity=".5"/><rect x="-5" y="-78" width="10" height="11" fill="#ffe58a" stroke="#3a3f45" stroke-width="1.2"/><path d="M-7-78L0-88L7-78Z" fill="#d9453b"/>` },
-  { id: 'villa', name: 'Villa et piscine', d: 'Le grand confort', p: 3500, x: 276, y: 172, s: .9, vb: '-54 -44 92 60',
-    svg: `<ellipse cx="-4" cy="5" rx="46" ry="8" fill="#000" opacity=".14"/><path d="M-52 4L-24-2L-8 6L-36 12Z" fill="#fff"/><path d="M-48 4.5L-24-.5L-12 5.5L-36 10.5Z" fill="#53c6dd"/><rect x="-26" y="-34" width="40" height="34" fill="#fffaf2"/><path d="M14-34L32-29V3L14 0Z" fill="#e6dccb"/><rect x="-29" y="-38" width="46" height="5" fill="#3f7fb5"/><path d="M17-38L35-33V-28L17-33Z" fill="#2f6593"/><g fill="#8fd0e6"><rect x="-20" y="-28" width="10" height="9"/><rect x="-4" y="-28" width="12" height="9"/><rect x="-20" y="-14" width="10" height="9"/><path d="M20-25L27-23V-16L20-18Z"/></g><rect x="-3" y="-13" width="9" height="13" fill="#3f7fb5"/>` },
-  { id: 'balloon', name: 'Montgolfière', d: "Une vue imprenable sur l'île", p: 5000, x: 150, y: 66, s: .85, vb: '-32 -64 64 84',
-    svg: `<g class="float"><path d="M0-60C-22-60-30-40-26-26C-22-14-8-6-6 0H6C8-6 22-14 26-26C30-40 22-60 0-60Z" fill="#e94f37"/><path d="M0-60C-10-60-12-40-10-26C-8-14-3-6-2 0H2C3-6 8-14 10-26C12-40 10-60 0-60Z" fill="#ffd166"/><path d="M0-60C-3-60-4-40-3-26C-2-14-1-6 0 0C1-6 2-14 3-26C4-40 3-60 0-60Z" fill="#fff"/><ellipse cx="-13" cy="-42" rx="4" ry="9" fill="#fff" opacity=".35"/><path d="M-6 0L-5 8M6 0L5 8" stroke="#6b4423" stroke-width="1"/><rect x="-6" y="8" width="12" height="9" rx="1.5" fill="#9a6a3c"/></g>` },
-  { id: 'casino', name: 'Casino doré', d: "Ta propre table, sous un dôme d'or", p: 8000, x: 204, y: 140, s: .95, vb: '-50 -92 100 98',
-    svg: `<ellipse rx="50" ry="7" fill="#000" opacity=".16"/><path d="M-46 0H46L42-7H-42Z" fill="#e9dcc0"/><rect x="-38" y="-46" width="76" height="39" fill="#fff6e4"/><path d="M20-46H38V-7H20Z" fill="#000" opacity=".06"/><g fill="#efe0bf">${[-32, -20, 14, 26].map(x => `<rect x="${x}" y="-44" width="6" height="37"/>`).join('')}</g><path d="M-9-7V-26A9 9 0 0 1 9-26V-7Z" fill="#3a0f19"/><rect x="-40" y="-52" width="80" height="6" fill="#d9b464"/><g class="twinkle" fill="#fff6b0">${Array.from({ length: 10 }, (_, i) => `<circle cx="${-36 + i * 8}" cy="-49" r="1.3"/>`).join('')}</g><path d="M-22-52A22 22 0 0 1 22-52Z" fill="#d9b464"/><path d="M-22-52A22 22 0 0 1 0-74V-52Z" fill="#ecd08a"/><path d="M0-74V-84" stroke="#b8862b" stroke-width="2"/><circle cy="-86" r="2.5" fill="#b8862b"/><use href="#s" x="-6" y="-70" width="12" height="12" fill="#3a0f19"/>` },
-  { id: 'yacht', name: 'Yacht', d: 'Mouillé juste devant la plage', p: 12000, x: 84, y: 250, s: 1, vb: '-46 -42 90 50',
-    svg: `<g class="bob"><path d="M-46 2Q-4 8 40 2" stroke="#fff" stroke-width="1.5" fill="none" opacity=".6"/><path d="M-40-8H36L28 4H-34Z" fill="#fff"/><path d="M-38-4H34" stroke="#1f4fa6" stroke-width="2"/><path d="M-22-8V-18H6L14-8Z" fill="#eef1f4"/><path d="M-18-15H6L9-11H-18Z" fill="#2b4c6f"/><path d="M-8-18V-38" stroke="#8a8f95" stroke-width="1.5"/><path d="M-8-38L6-34L-8-30Z" fill="#d9453b"/></g>` },
-  { id: 'statue', name: 'As géant', d: 'Le monument de tes victoires', p: 20000, x: 150, y: 160, s: .9, vb: '-22 -60 44 66',
-    svg: `<ellipse rx="18" ry="5" fill="#000" opacity=".18"/><path d="M-15 0V-10H15V0Z" fill="#cfc2a3"/><path d="M-15-10L-12-14H12L15-10Z" fill="#e4d9bd"/><g transform="rotate(-6 0 -14)"><rect x="-13" y="-56" width="26" height="40" rx="3" fill="#f2d27a" stroke="#b8862b" stroke-width="1.5"/><text x="-9.5" y="-44" font-family="Outfit,sans-serif" font-weight="800" font-size="9" fill="#3a0f19">A</text><use href="#s" x="-6" y="-42" width="12" height="12" fill="#3a0f19"/></g><path class="twinkle" d="M16-52l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#fff"/>` },
-  { id: 'fireworks', name: "Feu d'artifice", d: 'Ton île fête chaque victoire', p: 35000, x: 252, y: 36, s: 1, vb: '-72 -26 132 64',
-    svg: [[0, 0, 22, '#e63946', 0], [-48, 18, 16, '#ffb703', .8], [36, -4, 16, '#2a9d8f', 1.6]].map(([x, y, r, c, d]) => `<g transform="translate(${x} ${y})"><g class="fw" style="animation-delay:${d}s">${burst(r, c)}</g></g>`).join('') },
+  { id: 'olives', name: 'Oliviers sacrés', d: "L'arbre d'Athéna, et des cyprès tout autour", p: 150 },
+  { id: 'flames', name: 'Flammes sacrées', d: 'Des vasques de feu qui flottent dans le ciel', p: 250 },
+  { id: 'hestia', name: "Temple d'Hestia", d: 'Ton premier temple, son feu ne s’éteint jamais', p: 400 },
+  { id: 'garden', name: 'Jardin des Hespérides', d: "Le pommier aux pommes d'or, et des lianes dans le vide", p: 600 },
+  { id: 'spring', name: 'Source de Castalie', d: 'Une fontaine qui tombe en cascade dans les nuages', p: 900 },
+  { id: 'theatre', name: 'Amphithéâtre', d: 'Touche-le pour entendre le public', p: 1400 },
+  { id: 'helios', name: "Flambeau d'Hélios", d: 'Une colonne de feu dont la lumière balaie la nuit', p: 2200 },
+  { id: 'islet_e', name: "Îlot de l'Aube", d: 'Un nouvel îlot, relié par un pont de corde', p: 3000 },
+  { id: 'muses', name: 'Palais des Muses', d: "Sur l'Îlot de l'Aube", p: 3500, needs: 'islet_e' },
+  { id: 'pegasus', name: 'Pégase', d: 'Le cheval ailé fait le tour de ton Olympe', p: 5000 },
+  { id: 'casino', name: "Casino de l'Olympe", d: "Ta propre table, sous un dôme d'or", p: 8000 },
+  { id: 'trireme', name: 'Trirème volante', d: 'Elle porte le nom de ton Olympe sur sa coque', p: 12000 },
+  { id: 'islet_w', name: 'Îlot du Couchant', d: 'Le plus grand îlot, pour le temple de Zeus', p: 15000 },
+  { id: 'ace', name: 'As géant', d: 'Le monument de tes victoires', p: 20000 },
+  { id: 'zeus', name: 'Temple de Zeus', d: "Sur l'Îlot du Couchant : touche-le et la foudre tombe", p: 30000, needs: 'islet_w' },
+  { id: 'bolt', name: 'Foudre de Zeus', d: 'Touche le ciel ou le sol pour lancer un éclair', p: 35000 },
+  { id: 'iris', name: "Arc d'Iris", d: "L'arc-en-ciel de la messagère des dieux", p: 60000 },
 ];
-const RANKS_ISLE = [[13, 'Île légendaire'], [11, 'Paradis'], [8, 'Station balnéaire'], [5, 'Village'], [3, 'Hameau'], [1, 'Îlot'], [0, 'Banc de sable']];
-const ISLAND = `
-  <circle cx="362" cy="40" r="30" fill="#fff6d8" opacity=".5"/><circle cx="362" cy="40" r="18" fill="#fff3c4"/>
-  <g class="drift" fill="#fff"><g transform="translate(70 40)"><ellipse rx="24" ry="8"/><ellipse cx="-9" cy="-6" rx="12" ry="9"/><ellipse cx="9" cy="-8" rx="13" ry="10"/></g><g transform="translate(300 92)" opacity=".85"><ellipse rx="20" ry="6"/><ellipse cx="-6" cy="-5" rx="10" ry="7"/><ellipse cx="8" cy="-5" rx="9" ry="7"/></g></g>
-  <ellipse cx="200" cy="204" rx="182" ry="50" fill="#0b5f70" opacity=".3"/>
-  <ellipse cx="200" cy="192" rx="190" ry="56" fill="#8fe3dc" opacity=".55"/>
-  <ellipse cx="200" cy="186" rx="170" ry="50" fill="#e7cb8c"/>
-  <ellipse cx="200" cy="181" rx="167" ry="47" fill="#f6e3b2"/>
-  <ellipse cx="200" cy="175" rx="150" ry="44" fill="#4e9a44"/>
-  <ellipse cx="200" cy="170" rx="150" ry="43" fill="#73c05d"/>
-  <ellipse cx="176" cy="160" rx="80" ry="19" fill="#86cf6c" opacity=".7"/>
-  <path d="M200 196Q252 204 310 204" stroke="#ead39a" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <g fill="#3f8a3a"><circle cx="244" cy="146" r="7"/><circle cx="252" cy="148" r="6"/><circle cx="170" cy="204" r="5"/><circle cx="176" cy="206" r="4"/></g>
-  <g fill="#9aa3a6"><ellipse cx="130" cy="226" rx="9" ry="5"/><ellipse cx="296" cy="228" rx="7" ry="4"/></g><g fill="#c3cacc"><ellipse cx="128" cy="224" rx="5" ry="2.5"/><ellipse cx="295" cy="226.5" rx="4" ry="2"/></g>
-  <g stroke="#fff" stroke-width="1.5" fill="none" opacity=".55" stroke-linecap="round"><path d="M22 238q6-4 12 0t12 0"/><path d="M300 254q6-4 12 0t12 0"/><path d="M180 262q6-4 12 0t12 0"/><path d="M360 230q5-3 10 0"/></g>`;
-function sceneSVG(hints, fresh) {
-  const own = ITEMS.filter(i => S.world[i.id]).sort((a, b) => a.y - b.y);
-  const ghost = hints ? ITEMS.filter(i => !S.world[i.id]).map(i => `<circle class="hint" cx="${i.x}" cy="${i.y - 10}" r="6" fill="#fff" opacity=".85" stroke="#d9b464" stroke-width="2"/>`).join('') : '';
-  return `<svg viewBox="0 0 400 280" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${ISLAND}${own.map(i =>
-    `<g transform="translate(${i.x} ${i.y}) scale(${i.flip ? -i.s : i.s} ${i.s})"><g${i.id === fresh ? ' class="popin"' : ''}>${i.svg}</g></g>`).join('')}${ghost}</svg>`;
-}
-function putScene(el, hints, fresh) {
-  const key = Object.keys(S.world).sort().join() + (hints ? 'h' : '') + (fresh || '');
-  if (el._k === key) return;
-  el._k = key; el.innerHTML = sceneSVG(hints, fresh);
-}
-const ownedN = () => ITEMS.filter(i => S.world[i.id]).length;
-const isleRank = () => RANKS_ISLE.find(([n]) => ownedN() >= n)[1];
-const thumbSVG = i => `<svg viewBox="${i.vb}" aria-hidden="true">${i.flip ? `<g transform="scale(-1 1)">${i.svg}</g>` : i.svg}</svg>`;
+const NOGOLD = new Set(['islet_e', 'islet_w', 'iris']);
+const goldable = id => !NOGOLD.has(id);
+const goldPrice = i => i.p * 3;
+const TITLES = [[17, 'Roi des dieux'], [14, "Dieu de l'Olympe"], [11, 'Dieu'], [8, 'Titan'], [5, 'Demi-dieu'], [2, 'Héros'], [0, 'Mortel']];
+/* Ce que tu avais posé sur l'ancienne île devient ceci dans l'Olympe : rien n'est perdu. */
+const MIG = { palm: ['olives'], fire: ['flames'], hut: ['hestia'], garden: ['garden'], dock: ['spring'], windmill: ['theatre'], lighthouse: ['helios'], villa: ['islet_e', 'muses'], balloon: ['pegasus'], casino: ['casino'], yacht: ['trireme'], statue: ['ace'], fireworks: ['bolt'] };
+const TAPSFX = { olives: 'whoosh', flames: 'chime', hestia: 'chime', garden: 'chime', spring: 'splash', theatre: 'applause', helios: 'chime', muses: 'chime', pegasus: 'whoosh', casino: 'win', trireme: 'horn', ace: 'coin', zeus: 'level', iris: 'chime' };
+const ownedN = items => ITEMS.filter(i => items[i.id]).length;
+const allGold = items => ITEMS.every(i => items[i.id] && (!goldable(i.id) || items[i.id].g));
+const rankOf = items => allGold(items) ? 'Zeus en personne' : TITLES.find(([n]) => ownedN(items) >= n)[1];
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ICO = {
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  cam: '<svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2-3h8l2 3h6v14H3z"/><circle cx="15" cy="12.5" r="4.5"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+};
 
 const ACH = [
   { id: 'first', t: 'Première main', d: 'Jouer une main', r: 50, ok: s => s.st.played >= 1 },
@@ -414,11 +393,12 @@ const ACH = [
   { id: 'dbl', t: 'Coup double', d: 'Gagner une main doublée', r: 150, ok: s => s.st.dblWin >= 1 },
   { id: 'split', t: 'Diviser pour régner', d: 'Gagner deux mains séparées dans le même coup', r: 200, ok: s => s.st.splitWin >= 1 },
   { id: 'streak', t: 'En feu', d: 'Gagner 5 coups de suite', r: 300, ok: s => s.st.bestStreak >= 5 },
-  { id: 'isle', t: 'Propriétaire', d: 'Encaisser un premier élément sur ton île', r: 100, ok: s => Object.keys(s.world).length >= 1 },
+  { id: 'isle', t: 'Premier autel', d: 'Encaisser un premier élément dans ton Olympe', r: 100, ok: s => ownedN(s.realm.items) >= 1 },
+  { id: 'gold', t: 'Tout ce qui brille', d: 'Passer un élément en or', r: 500, ok: s => Object.values(s.realm.items).some(v => v.g) },
   { id: 'regular', t: 'Habitué', d: 'Jouer 100 mains', r: 500, ok: s => s.st.played >= 100 },
   { id: 'rich', t: 'Belle cagnotte', d: 'Atteindre 5 000 jetons', r: 500, ok: s => s.bank >= 5000 },
   { id: 'vip', t: 'Grand joueur', d: 'Débloquer la table Haute mise', r: 1000, ok: s => s.level >= 10 },
-  { id: 'legend', t: 'Île légendaire', d: 'Poser les 13 éléments sur ton île', r: 5000, ok: s => ITEMS.every(i => s.world[i.id]) },
+  { id: 'legend', t: 'Roi des dieux', d: 'Réunir les 17 éléments de ton Olympe', r: 5000, ok: s => ITEMS.every(i => s.realm.items[i.id]) },
 ];
 const MPOOL = [
   { k: 'play', n: [10, 15, 20], base: 100, t: n => `Jouer ${n} mains` },
@@ -432,7 +412,11 @@ const MPOOL = [
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seen = new Set(), shown = new Set();
-let S = null, busy = false, confirmReset = false, confirmBuy = '', freshItem = '', sync = 'local';
+let S = null, busy = false, confirmReset = false, confirmBuy = '', sync = 'local';
+let R3 = null, r3state = 'load', THUMBS = null, realmKey = '', visit = null, nightOver = null, editName = false, dbh = null, uid = '', dlh = null, kT = 0, lastPhoto = null;
+const gal = { list: null, at: 0, state: 'idle' };
+const isNight = () => nightOver !== null ? nightOver : (h => h >= 20 || h < 7)(new Date().getHours());
+const realmName = () => S.realm.name || 'Mon Olympe';
 
 const sleep = ms => new Promise(r => setTimeout(r, reduced ? ms / 3 : ms));
 const fmt = n => {
@@ -464,7 +448,7 @@ function newShoe() {
 function fresh() {
   return { v: 3, pristine: true, bank: START, xp: 0, level: 1, table: 'salon', screen: 'home', phase: 'bet', chips: [], last: [],
     shoe: newShoe(), dealer: [], hands: [], active: -1, ins: 0, checked: false, insAsked: false, nid: 1, hint: true, sound: true, msg: null,
-    daily: { last: '', streak: 0 }, chest: 0, ach: {}, world: {}, spent: 0, mis: null,
+    daily: { last: '', streak: 0 }, chest: 0, ach: {}, world: {}, realm: { items: {}, name: '', pub: false }, spent: 0, mis: null,
     st: { played: 0, won: 0, lost: 0, push: 0, bj: 0, best: START, bigWin: 0, streak: 0, bestStreak: 0, dblWin: 0, splitWin: 0 }, savedAt: 0 };
 }
 function valid(d) { return !!d && typeof d.bank === 'number' && isFinite(d.bank) && Array.isArray(d.shoe) && Array.isArray(d.hands) && Array.isArray(d.dealer) && !!d.st; }
@@ -472,6 +456,12 @@ function normalize(s) {
   const f = fresh();
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
   s.st = { ...f.st, ...s.st }; s.daily = { ...f.daily, ...s.daily }; s.world = s.world || {};
+  s.realm = { ...f.realm, ...s.realm };
+  const items = {};
+  for (const [k, v] of Object.entries(s.realm.items || {})) if (ITEMS.some(i => i.id === k)) items[k] = { g: v && v.g ? 1 : 0 };
+  if (!s.realm.mig) { for (const k in s.world) if (s.world[k]) for (const id of MIG[k] || []) items[id] = items[id] || { g: 0 }; s.realm.mig = 1; }
+  s.realm.items = items;
+  if (typeof s.realm.name !== 'string') s.realm.name = '';
   return s;
 }
 
@@ -496,7 +486,7 @@ function tone(f, t0, d, type = 'triangle', vol = .1) {
 function hiss(t0, d, f, vol) {
   const a = audio(); if (!a) return;
   const s = a.createBufferSource(), b = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime + t0;
-  s.buffer = noiseBuf; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.2;
+  s.buffer = noiseBuf; s.loop = d > .28; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.2;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
   s.connect(b); b.connect(g); g.connect(a.destination); s.start(t); s.stop(t + d + .02);
 }
@@ -509,6 +499,12 @@ const SFX = {
   push: () => tone(440, 0, .22, 'sine', .07),
   coin: () => { tone(988, 0, .1, 'square', .04); tone(1319, .07, .35, 'square', .04); },
   level: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .09, .45, 'triangle', .1)),
+  horn: () => { tone(147, 0, .9, 'sawtooth', .035); tone(220, .02, .9, 'sawtooth', .03); },
+  whoosh: () => hiss(0, .45, 900, .45),
+  chime: () => [1319, 1760, 2093].forEach((f, i) => tone(f, i * .07, .7, 'sine', .05)),
+  splash: () => { hiss(0, .35, 1600, .45); hiss(.09, .3, 3200, .25); },
+  applause: () => { for (let i = 0; i < 28; i++) hiss(Math.random() * 1.1, .05, 1800 + Math.random() * 2600, .3); },
+  thunder: () => { hiss(0, .18, 3000, .6); hiss(.03, 1.3, 160, 1); tone(48, .02, 1.1, 'sine', .18); },
 };
 const sfx = k => { try { SFX[k](); } catch (e) {} };
 
@@ -673,7 +669,20 @@ const STACK = '<svg viewBox="0 0 40 34" aria-hidden="true"><g stroke="#f6f1e4" s
 function render() {
   for (const id of ['home', 'isle', 'game']) $('#' + id).hidden = S.screen !== id;
   if (S.screen === 'home') renderHome(); else if (S.screen === 'isle') renderIsle(); else renderGame();
+  paintStage();
   save();
+}
+/* La scène 3D : un seul dessin, déplacé entre l'accueil et l'écran de l'Olympe */
+function paintStage() {
+  const n = isNight();
+  for (const el of document.querySelectorAll('.stage')) { el.classList.toggle('night', n); el.classList.toggle('on', r3state === 'ok'); }
+  for (const el of document.querySelectorAll('.r3fall')) el.textContent = r3state === 'fail' ? "La 3D ne s'affiche pas sur cet appareil. Tes achats restent bien comptés." : 'Chargement de ton Olympe…';
+  if (!R3) return;
+  R3.setNight(n);
+  const items = visit ? visit.items : S.realm.items, name = visit ? visit.name : realmName(), k = JSON.stringify(items) + name;
+  if (k !== realmKey) { realmKey = k; R3.set(items); R3.setName(name); }
+  if (S.screen === 'home') R3.attach($('#hhost'), {});
+  else if (S.screen === 'isle') R3.attach($('#ihost'), { tilt: true, ghosts: !visit });
 }
 function renderTop() {
   setNum($('#hbank'), S.bank); setNum($('#ibank'), S.bank);
@@ -682,9 +691,8 @@ function renderTop() {
 }
 function renderHome() {
   ensureMissions(); renderTop();
-  putScene($('#hscene'), false, '');
-  const n = ownedN();
-  $('#htag').innerHTML = `<b>${isleRank()}</b><small>${n} sur ${ITEMS.length} · valeur ${fmt(S.spent)}</small>`;
+  const it = S.realm.items;
+  $('#htag').innerHTML = `<b>${esc(realmName())}</b><small>${rankOf(it)} · ${ownedN(it)} sur ${ITEMS.length} · valeur ${fmt(S.spent)}</small>`;
   const t = tbl(), td = today(), can = S.daily.last !== td;
   const nextStreak = S.daily.last === yesterday() || S.daily.last === td ? S.daily.streak + 1 : 1;
   const chestLeft = S.chest - Date.now(), chestReady = chestLeft <= 0;
@@ -712,18 +720,125 @@ function renderHome() {
 }
 function renderIsle() {
   renderTop();
-  putScene($('#iscene'), true, freshItem); freshItem = '';
-  const n = ownedN();
-  $('#itag').innerHTML = `<b>${isleRank()}</b><small>valeur ${fmt(S.spent)} jetons</small>`;
-  const list = [...ITEMS].sort((a, b) => (!!S.world[a.id] - !!S.world[b.id]) || a.p - b.p);
+  const it = S.realm.items, n = ownedN(it), night = isNight();
+  const nb = $('#nightb'); nb.innerHTML = night ? ICO.sun : ICO.moon; nb.setAttribute('aria-label', night ? 'Passer au jour' : 'Passer à la nuit');
+  const v = $('#ivisit');
+  v.hidden = !visit;
+  if (visit) v.innerHTML = `<p>Tu visites<b>${esc(visit.name)}</b></p><button class="act go" data-a="unvisit">Mon Olympe</button>`;
+  $('#ibar').innerHTML = visit
+    ? `<div class="isle-tag"><b>${esc(visit.name)}</b><small>${rankOf(visit.items)} · niveau ${fmt(visit.level)} · valeur ${fmt(visit.value)}</small></div>`
+    : editName
+      ? `<form class="name-in" data-f="name"><input id="nin" maxlength="24" value="${esc(S.realm.name)}" placeholder="Mon Olympe" aria-label="Nom de ton Olympe" autocomplete="off" enterkeyhint="done"><button class="act go">OK</button></form>`
+      : `<div class="isle-tag"><button class="name-btn" data-a="name" aria-label="Renommer ton Olympe"><b>${esc(realmName())}</b>${ICO.pen}</button><small>${rankOf(it)} · valeur ${fmt(S.spent)}</small></div><button class="cash" data-a="photo">${ICO.cam}Photo</button>`;
+  if (editName) { const i = $('#nin'); if (i && document.activeElement !== i) { i.focus(); i.select(); } }
+  if (visit) { $('#ibody').innerHTML = galleryHTML(); return; }
+  const st = i => !it[i.id] ? 0 : (goldable(i.id) && !it[i.id].g) ? 1 : 2;
+  const list = [...ITEMS].sort((a, b) => st(a) - st(b) || a.p - b.p);
+  const nextRank = TITLES.slice().reverse().find(([k]) => k > n);
   $('#ibody').innerHTML = `
-    <div class="coll"><span>${n} sur ${ITEMS.length}</span><i style="--w:${Math.round(n / ITEMS.length * 100)}%"></i><span>${n === ITEMS.length ? 'Complète' : (k => `Nouveau rang dans ${k} élément${k > 1 ? 's' : ''}`)(RANKS_ISLE.slice().reverse().find(([k]) => k > n)[0] - n)}</span></div>
-    <p class="note" style="text-align:left">Encaisse tes jetons : ce que tu poses sur ton île y reste pour toujours, même si tu perds au tapis.</p>
+    <div class="coll"><span>${n} sur ${ITEMS.length}</span><i style="--w:${Math.round(n / ITEMS.length * 100)}%"></i><span>${nextRank ? `${nextRank[1]} dans ${nextRank[0] - n}` : allGold(it) ? 'Tout est en or' : 'Complet : passe tout en or'}</span></div>
+    <p class="note" style="text-align:left">Encaisse tes jetons : ce que tu bâtis dans ton Olympe y reste pour toujours, même si tu perds au tapis. Touche les cercles dorés dans la scène pour choisir où construire.</p>
     <div class="shop">${list.map(i => {
-      const own = S.world[i.id], afford = S.bank >= i.p, conf = confirmBuy === i.id;
-      return `<div class="item${own ? ' own' : ''}"><div class="thumb">${thumbSVG(i)}</div><div><b>${i.name}</b><small>${i.d}</small></div>
-        ${own ? '<em>Sur ton île</em>' : `<button class="act${afford ? ' go' : ''}" data-a="buy" data-id="${i.id}"${afford ? '' : ' disabled'}>${conf ? 'Confirmer' : fmt(i.p)}</button>`}</div>`;
-    }).join('')}</div>`;
+      const own = it[i.id], gold = own && own.g, need = i.needs && !it[i.needs];
+      const price = own ? goldPrice(i) : i.p, afford = S.bank >= price, conf = confirmBuy === (own ? 'g:' : '') + i.id;
+      const img = THUMBS && THUMBS[i.id] ? `<img src="${THUMBS[i.id]}" alt="">` : '';
+      const desc = need ? `Il faut d'abord : ${ITEMS.find(x => x.id === i.needs).name}` : gold ? 'En or massif, il brille' : own && goldable(i.id) ? `Dans ton Olympe. Passe-le en or pour ${fmt(price)}` : own ? 'Dans ton Olympe' : i.d;
+      const right = gold ? '<em>En or</em>' : own && !goldable(i.id) ? '<em>Construit</em>'
+        : `<button class="act${afford && !need ? ' go' : ''}" data-a="${own ? 'gold' : 'buy'}" data-id="${i.id}"${afford && !need ? '' : ' disabled'}>${conf ? 'Confirmer' : own ? `<small>En or</small>${fmt(price)}` : fmt(price)}</button>`;
+      return `<div class="item${gold || (own && !goldable(i.id)) ? ' own' : ''}${gold ? ' gold' : ''}" data-row="${i.id}"><div class="thumb">${img}</div><div><b>${i.name}</b><small>${desc}</small></div>${right}</div>`;
+    }).join('')}</div>
+    ${galleryHTML()}`;
+}
+function galleryHTML() {
+  let inner;
+  if (!dbh) inner = `<p class="note" style="text-align:left">La galerie s'ouvre quand le jeu tourne dans Claude, avec ton compte.</p>`;
+  else if (!gal.list) inner = `<p class="note">${gal.state === 'err' ? 'Galerie indisponible pour le moment.' : 'Chargement de la galerie…'}</p>`;
+  else if (!gal.list.length) inner = `<p class="note">Personne n'a encore montré son Olympe : sois le premier.</p>`;
+  else inner = `<div class="missions">${gal.list.map((k, i) => `<div class="grow${k.id === uid ? ' me' : ''}"><span class="rk">${i + 1}</span><div><b>${esc(k.name)}</b><small>${rankOf(k.items)} · niv. ${fmt(k.level)} · ${fmt(k.value)}</small></div>${k.id === uid ? '<em>Toi</em>' : `<button class="act" data-a="visit" data-i="${i}">Visiter</button>`}</div>`).join('')}</div>`;
+  const pub = dbh && !visit ? `<div class="sw"><span>Montrer mon Olympe dans la galerie<small>Les personnes qui ont le lien du jeu voient son nom, ton rang, ton niveau et sa valeur.</small></span><button data-a="pub" aria-pressed="${!!S.realm.pub}" aria-label="Montrer mon Olympe dans la galerie"></button></div>` : '';
+  return `<p class="lbl" style="margin-top:8px">Galerie des Olympes <small>classés par valeur</small></p>${pub}${inner}`;
+}
+function cleanKingdom(id, d) {
+  if (!d || typeof d.name !== 'string' || !isFinite(d.value) || !isFinite(d.level) || !d.items || typeof d.items !== 'object') return null;
+  const items = {};
+  for (const i of ITEMS) if (d.items[i.id] !== undefined && d.items[i.id] !== null) items[i.id] = { g: d.items[i.id] ? 1 : 0 };
+  return { id: String(id), name: d.name.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Olympe sans nom', value: Math.max(0, Math.round(+d.value)), level: Math.max(1, Math.round(+d.level)), items };
+}
+async function loadGallery(force) {
+  if (!dbh || gal.state === 'load' || (!force && gal.list && Date.now() - gal.at < 60000)) return;
+  gal.state = 'load';
+  const t = setTimeout(() => { if (gal.state === 'load') { gal.state = 'err'; if (S.screen === 'isle') renderIsle(); } }, 10000);
+  try {
+    let snap;
+    try { snap = await dbh.collection('kingdoms').orderBy('value', 'desc').limit(30).get(); }
+    catch (e) { snap = await dbh.collection('kingdoms').get(); }
+    gal.list = snap.docs.map(d => cleanKingdom(d.id, d.data())).filter(Boolean).sort((a, b) => b.value - a.value).slice(0, 30);
+    gal.state = 'ok'; gal.at = Date.now();
+  } catch (e) { gal.state = 'err'; }
+  clearTimeout(t);
+  if (S.screen === 'isle') renderIsle();
+}
+function pushKingdom() {
+  if (!dbh || !uid || !S.realm.pub) return;
+  clearTimeout(kT);
+  kT = setTimeout(async () => {
+    try {
+      await dbh.doc('kingdoms/' + uid).set({ name: realmName(), value: S.spent, level: S.level, items: Object.fromEntries(Object.entries(S.realm.items).map(([k, v]) => [k, v.g ? 1 : 0])), at: Date.now() });
+      gal.at = 0; if (S.screen === 'isle') loadGallery(true);
+    } catch (e) {}
+  }, 1200);
+}
+async function hideKingdom() {
+  clearTimeout(kT);
+  if (!dbh || !uid) return;
+  try { await dbh.doc('kingdoms/' + uid).delete(); } catch (e) {}
+  if (gal.list) gal.list = gal.list.filter(k => k.id !== uid);
+  if (S.screen === 'isle') renderIsle();
+}
+function setRealmName(v) {
+  const n = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  editName = false;
+  if (n !== S.realm.name) { S.realm.name = n; S.pristine = false; toast(`Ton Olympe s'appelle « ${realmName()} »`); pushKingdom(); }
+  render();
+}
+
+/* Carte photo à partager : la scène en grand, le nom, le rang */
+async function photo() {
+  if (!R3) { toast('La photo a besoin de la 3D'); return; }
+  try { await document.fonts.load('80px Limelight'); } catch (e) {}
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), night = isNight(), g = x.createLinearGradient(0, 0, 0, 1100);
+  (night ? [[0, '#070b24'], [.5, '#17204a'], [.85, '#25305c']] : [[0, '#3f8fdc'], [.45, '#8cc6f0'], [.85, '#f3e7cf']]).forEach(([o, col]) => g.addColorStop(o, col));
+  x.fillStyle = g; x.fillRect(0, 0, W, 1100);
+  x.drawImage(R3.snapshot(1080, 1100), 0, 0);
+  const f = x.createLinearGradient(0, 930, 0, 1110); f.addColorStop(0, 'rgba(36,8,16,0)'); f.addColorStop(1, '#240810');
+  x.fillStyle = f; x.fillRect(0, 930, W, 180); x.fillStyle = '#240810'; x.fillRect(0, 1108, W, H - 1108);
+  const it = S.realm.items, name = realmName();
+  x.fillStyle = '#d9b464'; x.font = '800 30px Outfit, sans-serif'; x.textBaseline = 'alphabetic';
+  x.fillText(rankOf(it).toUpperCase().split('').join(' '), 64, 1120);
+  let fs = 92; x.font = `${fs}px Limelight, Georgia, serif`;
+  while (x.measureText(name).width > W - 128 && fs > 40) { fs -= 4; x.font = `${fs}px Limelight, Georgia, serif`; }
+  x.fillStyle = '#f3d27a'; x.fillText(name, 64, 1215);
+  x.fillStyle = '#f6f1e4'; x.font = '600 36px Outfit, sans-serif';
+  x.fillText(`${ownedN(it)} éléments · valeur ${fmt(S.spent)} · niveau ${S.level}`, 64, 1272);
+  x.globalAlpha = .7; x.font = '28px Limelight, Georgia, serif'; x.fillStyle = '#d9b464'; x.fillText('Blackjack · mon Olympe dans les nuages', 64, 1316); x.globalAlpha = 1;
+  lastPhoto = c;
+  const canSave = !!dlh || !(window.claude && typeof window.claude.use === 'function');
+  $('#fx').innerHTML = `<div class="fxcard photo" role="dialog" aria-modal="true" aria-label="Carte photo de ton Olympe"><img src="${c.toDataURL('image/jpeg', .9)}" alt="Carte photo de ${esc(name)}"><p class="note" style="margin:10px 0 0">Appui long sur l'image pour l'enregistrer ou la partager.</p><div class="prow" style="margin-top:12px">${canSave ? '<button class="act go" data-a="psave">Enregistrer</button>' : ''}<button class="act" data-a="fxok">Fermer</button></div></div>`;
+  $('#fx').hidden = false; sfx('chime');
+}
+async function savePhoto() {
+  if (!lastPhoto) return;
+  const file = (realmName().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'olympe') + '.jpg';
+  const blob = await new Promise(r => lastPhoto.toBlob(r, 'image/jpeg', .92));
+  if (!blob) return;
+  if (dlh) {
+    try { await dlh.save({ filename: file, data: blob }); toast('Carte enregistrée'); }
+    catch (e) { if (!e || e.code !== 'declined') toast("Enregistrement impossible ici : appui long sur l'image"); }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 function renderGame() {
@@ -918,7 +1033,8 @@ function leaveTable() {
 function go(screen) {
   if (busy || midHand()) return;
   if (S.screen === 'game') leaveTable();
-  confirmReset = false; confirmBuy = ''; S.screen = screen; render();
+  confirmReset = false; confirmBuy = ''; visit = null; editName = false; S.screen = screen; render();
+  if (screen === 'isle') { loadGallery(); pushKingdom(); }
   const sc = screen === 'home' ? $('#home') : $('#iscroll'); if (sc) sc.scrollTop = 0;
 }
 function openTable(id) {
@@ -928,14 +1044,37 @@ function openTable(id) {
   if (S.bank < t.min) { toast(`Il faut au moins ${fmt(t.min)} jetons pour cette table`); render(); return; }
   resetRound(); S.screen = 'game'; render();
 }
-function buy(id, el) {
-  const i = ITEMS.find(x => x.id === id); if (!i || S.world[id] || S.bank < i.p) return;
+function buy(id) {
+  const i = ITEMS.find(x => x.id === id), it = S.realm.items;
+  if (visit || !i || it[id] || S.bank < i.p || (i.needs && !it[i.needs])) return;
   if (confirmBuy !== id) { confirmBuy = id; renderIsle(); return; }
-  confirmBuy = ''; S.bank -= i.p; S.spent += i.p; S.world[id] = true; S.pristine = false; freshItem = id;
-  checkAch(); render(); sfx('coin'); setTimeout(() => sfx('level'), 150);
-  const sc = $('#iscroll'); sc.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-  setTimeout(() => { const r = $('#iscene').getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height * .5, 50); }, 250);
-  toast(`${i.name} : posé sur ton île`);
+  confirmBuy = ''; S.bank -= i.p; S.spent += i.p; it[id] = { g: 0 }; S.pristine = false;
+  checkAch(); render(); built(id, `${i.name} : bâti dans ton Olympe`);
+}
+function goldUp(id) {
+  const i = ITEMS.find(x => x.id === id), o = i && S.realm.items[id];
+  if (visit || !o || o.g || !goldable(id) || S.bank < goldPrice(i)) return;
+  if (confirmBuy !== 'g:' + id) { confirmBuy = 'g:' + id; renderIsle(); return; }
+  confirmBuy = ''; S.bank -= goldPrice(i); S.spent += goldPrice(i); o.g = 1; S.pristine = false;
+  checkAch(); render(); built(id, `${i.name} passe en or`);
+}
+function built(id, msg) {
+  sfx('coin'); setTimeout(() => sfx('level'), 150); buzz([15, 30, 15]);
+  $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  if (R3) setTimeout(() => R3.pop(id), 250);
+  else { const r = $('#istage').getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 50); }
+  toast(msg); pushKingdom();
+}
+/* Touché un cercle doré dans la scène : on prépare l'achat dans la liste */
+function onGhost(id) {
+  if (visit || S.screen !== 'isle') return;
+  const i = ITEMS.find(x => x.id === id); if (!i || S.realm.items[id]) return;
+  sfx('chip');
+  if (S.bank < i.p) { toast(`${i.name} : il te manque ${fmt(i.p - S.bank)} jetons`); return; }
+  confirmBuy = id; renderIsle();
+  const row = document.querySelector(`[data-row="${id}"]`);
+  if (row) row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+  toast(`${i.name} : ${fmt(i.p)} jetons, touche Confirmer`);
 }
 
 /* ---------- Feuilles : options de table, profil ---------- */
@@ -955,7 +1094,7 @@ function openMenu() {
       <li>Doubler sur les deux premières cartes, aussi après une séparation ; séparer jusqu'à 4 mains.</li>
       <li>XP par main : 10, +10 si gagnée, +25 pour un blackjack. Une série de victoires multiplie l'XP (jusqu'à ×2).</li>
     </ul>
-    <div class="prow"><button class="act" data-a="home"${lock}>Accueil</button><button class="act" data-a="isle"${lock}>Ton île</button><button class="act go" data-a="close">Fermer</button></div>`;
+    <div class="prow"><button class="act" data-a="home"${lock}>Accueil</button><button class="act" data-a="isle"${lock}>Ton Olympe</button><button class="act go" data-a="close">Fermer</button></div>`;
   $('#sheet').hidden = false;
 }
 function openProfile() {
@@ -966,7 +1105,7 @@ function openProfile() {
       <div><dt>Mains jouées</dt><dd>${fmt(st.played)}</dd></div><div><dt>Gagnées</dt><dd>${pct} %</dd></div>
       <div><dt>Blackjacks</dt><dd>${fmt(st.bj)}</dd></div><div><dt>Meilleure série</dt><dd>${fmt(st.bestStreak)}</dd></div>
       <div><dt>Plus gros gain</dt><dd>${fmt(st.bigWin)}</dd></div><div><dt>Solde record</dt><dd>${fmt(st.best)}</dd></div>
-      <div><dt>Encaissé sur l'île</dt><dd>${fmt(S.spent)}</dd></div><div><dt>Bonus d'affilée</dt><dd>${fmt(S.daily.streak)} j</dd></div>
+      <div><dt>Encaissé dans l'Olympe</dt><dd>${fmt(S.spent)}</dd></div><div><dt>Bonus d'affilée</dt><dd>${fmt(S.daily.streak)} j</dd></div>
     </dl>
     <h3>Succès · ${nA} sur ${ACH.length}</h3>
     <div class="ach">${ACH.map(a => `<div class="${S.ach[a.id] ? '' : 'no'}"><i class="chip medal"></i><p><b>${a.t}</b>${a.d}</p><em>${S.ach[a.id] ? 'Obtenu' : '+' + fmt(a.r)}</em></div>`).join('')}</div>
@@ -980,11 +1119,11 @@ function closeSheet() { $('#sheet').hidden = true; confirmReset = false; }
 /* ---------- Événements ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (!b) { if (e.target === $('#sheet')) closeSheet(); if (confirmBuy) { confirmBuy = ''; renderIsle(); } return; }
+  if (!b) { if (e.target.tagName === 'CANVAS' || e.target.closest('form')) return; if (e.target === $('#sheet')) closeSheet(); if (confirmBuy) { confirmBuy = ''; renderIsle(); } return; }
   if (b.disabled) return;
   audio();
   const a = b.dataset.a, t = tbl();
-  if (a !== 'buy' && confirmBuy) confirmBuy = '';
+  if (a !== 'buy' && a !== 'gold' && confirmBuy) confirmBuy = '';
   if (a === 'chip') { const v = +b.dataset.v; if (S.phase === 'bet' && S.bank >= v && betSum() + v <= t.max) { S.bank -= v; S.chips.push(v); sfx('chip'); render(); } }
   else if (a === 'undo') { if (S.phase === 'bet' && S.chips.length) { S.bank += S.chips.pop(); sfx('chip'); render(); } }
   else if (a === 'clear') { S.bank += betSum(); S.chips = []; render(); }
@@ -1002,7 +1141,15 @@ document.addEventListener('click', e => {
   else if (a === 'isle') { closeSheet(); go('isle'); }
   else if (a === 'play') openTable(S.table);
   else if (a === 'table') openTable(b.dataset.id);
-  else if (a === 'buy') buy(b.dataset.id, b);
+  else if (a === 'buy') buy(b.dataset.id);
+  else if (a === 'gold') goldUp(b.dataset.id);
+  else if (a === 'night') { nightOver = !isNight(); sfx('chime'); render(); }
+  else if (a === 'photo') photo();
+  else if (a === 'psave') savePhoto();
+  else if (a === 'name') { editName = true; renderIsle(); }
+  else if (a === 'pub') { S.realm.pub = !S.realm.pub; S.pristine = false; b.setAttribute('aria-pressed', S.realm.pub); if (S.realm.pub) { pushKingdom(); toast('Ton Olympe est dans la galerie'); } else { hideKingdom(); toast('Ton Olympe est retiré de la galerie'); } save(); }
+  else if (a === 'visit') { const k = gal.list && gal.list[+b.dataset.i]; if (k) { visit = { ...k, items: { ...k.items } }; confirmBuy = ''; render(); $('#iscroll').scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); sfx('whoosh'); } }
+  else if (a === 'unvisit') { visit = null; render(); }
   else if (a === 'fxok') nextFx();
   else if (a === 'hint') { S.hint = !S.hint; b.setAttribute('aria-pressed', S.hint); render(); }
   else if (a === 'sound') { S.sound = !S.sound; b.setAttribute('aria-pressed', S.sound); if (S.sound) { audio(); sfx('chip'); } save(); }
@@ -1033,7 +1180,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (!$('#fx').hidden) { if (e.key === 'Enter' || e.key === 'Escape') nextFx(); return; }
   if (!$('#sheet').hidden) { if (e.key === 'Escape') closeSheet(); return; }
-  if (S.screen !== 'game') { if (e.key === 'Escape' && S.screen === 'isle') go('home'); return; }
+  if (S.screen !== 'game') { if (e.key === 'Escape' && S.screen === 'isle') { if (editName) { editName = false; renderIsle(); } else if (visit) { visit = null; render(); } else go('home'); } return; }
   const k = e.key.toLowerCase(), map = { h: 'hit', t: 'hit', s: 'stand', r: 'stand', d: 'double', p: 'split' };
   if (S.phase === 'play' && map[k]) { audio(); act(map[k]); }
   else if (k === 'escape') go('home');
@@ -1042,7 +1189,9 @@ document.addEventListener('keydown', e => {
     if (S.phase === 'bet') deal(); else if (S.phase === 'done') newRound(true);
   }
 });
-setInterval(() => { if (S && S.screen === 'home' && $('#sheet').hidden) renderHome(); }, 30000);
+setInterval(() => { if (S && S.screen === 'home' && $('#sheet').hidden) renderHome(); if (S) paintStage(); }, 30000);
+document.addEventListener('submit', e => { if (e.target.dataset.f === 'name') { e.preventDefault(); setRealmName($('#nin').value); } });
+document.addEventListener('focusout', e => { if (e.target.id === 'nin' && editName) setTimeout(() => { if (editName && document.activeElement !== $('#nin')) setRealmName(e.target.value); }, 120); });
 
 /* ---------- Sauvegarde : cet appareil + compte Claude ---------- */
 let lastStr = '', cref = null, cBusy = false, cDirty = false, cT = 0;
@@ -1070,6 +1219,7 @@ async function initCloud() {
     if (!db || !user) { clearTimeout(timer); return; }
     const id = await user.id();
     if (!id) { clearTimeout(timer); return; }
+    dbh = db; uid = String(id);
     const ref = db.collection('data/users/' + id).doc('save');
     const snap = await ref.get();
     clearTimeout(timer);
@@ -1080,6 +1230,7 @@ async function initCloud() {
     else if (c || !(snap.metadata && snap.metadata.fromCache)) { cDirty = true; await pushCloud(); }
     else sync = 'cloud';
   } catch (e) { clearTimeout(timer); sync = 'err'; }
+  if (dbh && S.screen === 'isle') { loadGallery(); renderIsle(); }
 }
 
 /* ---------- Démarrage ---------- */
@@ -1115,12 +1266,25 @@ function adopt(s) {
   if (S.dealer[1].up || S.hands.every(h => h.done)) { dealerTurn(); return; }
   if (!cur() || cur().done) next();
 }
+const loadScript = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+async function boot3D() {
+  try { if (!window.THREE) await loadScript('three.min.js'); if (!window.Royaume) await loadScript('royaume.js'); }
+  catch (e) { r3state = 'fail'; paintStage(); return; }
+  const ok = window.Royaume && window.Royaume.init({ onTap: id => { const k = TAPSFX[id]; if (k) sfx(k); buzz(8); }, onGhost, onSky() {}, sfx: k => sfx(k) });
+  if (!ok) { r3state = 'fail'; paintStage(); return; }
+  R3 = window.Royaume; r3state = 'ok'; realmKey = '';
+  R3.setNightNow(isNight()); paintStage();
+  if (document.fonts) document.fonts.ready.then(() => { realmKey = ''; if (S) paintStage(); });
+  setTimeout(() => { try { THUMBS = R3.thumbs(); } catch (e) {} if (S && S.screen === 'isle') renderIsle(); }, 500);
+}
 function start(data) {
   let local = null;
   try { local = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   const s = valid(data) ? data : valid(local) ? local : migrate() || fresh();
   adopt(normalize(s));
   initCloud();
+  if (!R3) boot3D(); else { realmKey = ''; paintStage(); }
+  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { dlh = d; }).catch(() => {}); } catch (e) {}
 }
 try { window.claude?.hot?.snapshot(() => S); } catch (e) {}
 const hot = window.claude?.hot;
