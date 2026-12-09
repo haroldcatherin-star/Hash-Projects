@@ -21,4 +21,4 @@ if [ ! -f android/cle.jks ]; then
 fi
 apksigner sign --ks android/cle.jks --ks-key-alias olympe --ks-pass pass:olympe --key-pass pass:olympe --out Blackjack-Olympe.apk "$B/aligne.apk"
 apksigner verify Blackjack-Olympe.apk && echo "Blackjack-Olympe.apk : $(du -h Blackjack-Olympe.apk | cut -f1)"
-rm -rf "$B"
+rm -rf "$B" Blackjack-Olympe.apk.idsig
