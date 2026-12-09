@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Jeu" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/cuir</item>
+    <item name="android:statusBarColor">@color/cuir</item>
+    <item name="android:navigationBarColor">@color/cuir</item>
+  </style>
+  <color name="cuir">#ff240810</color>
+</resources>

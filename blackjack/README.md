@@ -68,6 +68,7 @@ Raccourcis clavier : `T`/`H` tirer, `R`/`S` rester, `D` doubler, `P` séparer, `
 | `royaume.js` | L'Olympe en 3D (modèles, déco, thèmes, aménagement, shaders du ciel et des nuages, post-traitement, caméra, foudre, jour/nuit, photo) |
 | `three.min.js` | Three.js r158 (licence MIT), chargé seulement pour l'Olympe |
 | `Blackjack-Olympe.html` | Tout le jeu dans un seul fichier, hors ligne (refait avec `node outils/fichier.cjs`) |
+| `Blackjack-Olympe.apk` | L'appli Android (hors ligne), refaite avec `outils/apk.sh` ; `android/` contient son code |
 | `polices/` | Limelight et Outfit, pour le fichier hors ligne |
 | `visuels/` | Visuels de l'Olympe : noob, mid, goat, et deux Olympes personnalisés (lapis, obsidienne) |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installation comme une app |
