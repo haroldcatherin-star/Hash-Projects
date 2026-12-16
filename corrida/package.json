@@ -5,7 +5,7 @@
   "description": "Olé ! Jeu de corrida en 3D (Three.js), vue à la 3e personne.",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js",
+    "build": "node pack-models.mjs && esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js",
     "dev": "esbuild src/main.js --bundle --format=esm --target=es2020 --outfile=game.js --sourcemap --watch --servedir=."
   },
   "dependencies": {

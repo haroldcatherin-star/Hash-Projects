@@ -473,13 +473,24 @@ import { Audio } from './audio.js';
 
   // ---------- chargement
   const gl = new GLTFLoader(manager);
+  // les modèles sont livrés en JSON ({ glb: base64 }) car l'hébergeur ne sert pas les .glb
+  async function loadModel(name) {
+    const url = `models/${name}.json`;
+    manager.itemStart(url);
+    try {
+      const { glb } = await (await fetch(url)).json();
+      const bin = atob(glb), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return await gl.parseAsync(bytes.buffer, '');
+    } finally { manager.itemEnd(url); }
+  }
   async function boot(data) {
     try { G.best = Number(localStorage.getItem('ole.best')) || 0; } catch {}
     G.best = Math.max(G.best, data?.best || 0);
     window.claude?.hot?.snapshot?.(() => ({ best: G.best }));
     frame();
     try {
-      const [tor, man2, taureau, woman, human] = await Promise.all(['torero', 'torero', 'taureau', 'spectatrice', 'spectateur'].map(n => gl.loadAsync(`models/${n}.glb`)));
+      const [tor, man2, taureau, woman, human] = await Promise.all(['torero', 'torero', 'taureau', 'spectatrice', 'spectateur'].map(loadModel));
       crowd = buildCrowd(scene, { man: man2, woman, human }, quality);
       torero = new Torero(tor, scene);
       bull = new Bull(taureau, scene);
