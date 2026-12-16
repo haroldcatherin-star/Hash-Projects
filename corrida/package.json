@@ -1,0 +1,17 @@
+{
+  "name": "ole-corrida",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Olé ! Jeu de corrida en 3D (Three.js), vue à la 3e personne.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js",
+    "dev": "esbuild src/main.js --bundle --format=esm --target=es2020 --outfile=game.js --sourcemap --watch --servedir=."
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0"
+  }
+}

@@ -1,0 +1,194 @@
+// Taureau : modèle « Bull » (Quaternius), IA de charge qui suit le leurre (la cape).
+import * as THREE from 'three';
+import { R } from './arena.js';
+
+const V = () => new THREE.Vector3();
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export const COATS = [
+  { name: 'negro', main: 0x161414, light: 0x2a2724 },
+  { name: 'castaño', main: 0x3a1f12, light: 0x5c3a24 },
+  { name: 'cárdeno', main: 0x3c3d3f, light: 0x6b6b6b },
+  { name: 'colorado', main: 0x5a1c0e, light: 0x7d3a20 },
+];
+
+export class Bull {
+  constructor(gltf, scene) {
+    this.root = new THREE.Group();
+    scene.add(this.root);
+    const m = gltf.scene;
+    const box = new THREE.Box3().setFromObject(m);
+    const s = 1.65 / (box.max.y - box.min.y);
+    m.scale.setScalar(s);
+    m.position.set(-((box.max.x + box.min.x) / 2) * s, -box.min.y * s, -((box.max.z + box.min.z) / 2) * s);
+    this.len = (box.max.z - box.min.z) * s;
+    this.root.add(m);
+    this.mats = {};
+    m.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const arr = (Array.isArray(o.material) ? o.material : [o.material]).map(mt => {
+        const c = mt.clone(); c.roughness = /Horn/.test(mt.name) ? 0.45 : 0.62;
+        if (/Main/.test(mt.name)) { c.roughness = 0.5; }
+        this.mats[mt.name] = c; return c;
+      });
+      o.material = Array.isArray(o.material) ? arr : arr[0];
+    });
+    this.mixer = new THREE.AnimationMixer(m);
+    const find = n => gltf.animations.find(a => a.name === n) || gltf.animations.find(a => a.name.endsWith('|' + n));
+    this.act = {};
+    for (const [k, n] of [['idle', 'Idle'], ['low', 'Idle_Headlow'], ['walk', 'Walk'], ['gallop', 'Gallop'], ['attack', 'Attack_Headbutt'], ['hitL', 'Idle_HitReact_Left'], ['hitR', 'Idle_HitReact_Right']]) {
+      const c = find(n); if (!c) continue;
+      const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); this.act[k] = a;
+    }
+    this.act.attack?.setLoop(THREE.LoopOnce);
+    this.weights = { idle: 1, low: 0, walk: 0, gallop: 0 };
+    this.pos = this.root.position;
+    this.yaw = 0; this.speed = 0;
+    this.state = 'hidden'; this.t = 0;
+    this.vmax = 9; this.prep = 2.2; this.root.visible = false;
+    this.lured = false; this.lureSide = V(); this.nearFired = false;
+    this.attackT = 0; this.pawT = 0; this.stepT = 0;
+    this.on = {};
+    this.fwd = V();
+  }
+
+  setCoat(i) {
+    const c = COATS[i % COATS.length];
+    this.mats.Main?.color.set(c.main);
+    this.mats.Main_Light?.color.set(c.light);
+    this.coat = c;
+  }
+
+  enter(from, aim) {
+    this.root.visible = true;
+    this.pos.copy(from); this.yaw = Math.atan2(aim.x - from.x, aim.z - from.z);
+    this.speed = 7; this.state = 'enter'; this.t = 0; this.lured = false;
+  }
+  exit(to) { this.state = 'exit'; this.exitTo = to.clone(); this.t = 0; }
+  lure(sideWorld) { if (this.state === 'charge' && !this.lured) { this.lured = true; this.lureSide.copy(sideWorld); this.nearFired = false; } }
+
+  head(out) { return out.copy(this.pos).addScaledVector(this.fwd, this.len * 0.46).setY(1.0); }
+  capsules() {
+    const a = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.35).setY(1.0);
+    const b = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.42).setY(0.95);
+    const h = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.5).setY(1.35);
+    return [{ a, b, r: 0.42 }, { a: b, b: h, r: 0.26 }];
+  }
+
+  steer(target, rate, dt) {
+    const want = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
+    const d = wrap(want - this.yaw);
+    this.yaw += THREE.MathUtils.clamp(d, -rate * dt, rate * dt);
+    return Math.abs(d);
+  }
+
+  update(dt, ctx) {
+    if (this.state === 'hidden') return;
+    this.t += dt;
+    const T = ctx.torero.pos;
+    this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const head = this.head(V());
+    const D = Math.hypot(T.x - head.x, T.z - head.z);
+    let anim = 'idle';
+
+    switch (this.state) {
+      case 'enter': {
+        anim = 'gallop';
+        this.speed = Math.min(this.speed + 6 * dt, 8.5);
+        if (this.pos.length() < R - 7) { this.state = 'runout'; this.t = 0; }
+        break;
+      }
+      case 'runout': {
+        this.speed = Math.max(1.0, this.speed - 7.5 * dt);
+        anim = this.speed > 3 ? 'gallop' : 'walk';
+        if (this.speed <= 1.05 && this.t > 0.6) { this.state = 'recover'; this.t = 0; }
+        break;
+      }
+      case 'recover': {
+        anim = 'walk';
+        const dist = this.pos.distanceTo(T);
+        if (dist < 7.5 && this.t < 4) {
+          // trop près : s'éloigne un peu avant de se retourner
+          const away = V().subVectors(this.pos, T).add(this.pos).setY(0);
+          this.steer(away, 1.8, dt); this.speed = 1.4;
+        } else {
+          const d = this.steer(T, 1.7, dt);
+          this.speed = d > 0.3 ? 1.1 : 0.5;
+          if (d < 0.2) { this.state = 'prepare'; this.t = 0; ctx.onPrepare?.(); }
+        }
+        break;
+      }
+      case 'prepare': {
+        anim = 'low'; this.speed = Math.max(0, this.speed - 4 * dt);
+        this.steer(T, 1.2, dt);
+        this.pawT -= dt;
+        if (this.pawT <= 0) { this.pawT = 0.55; ctx.onPaw?.(V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.3)); }
+        if (this.t > this.prep) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); }
+        break;
+      }
+      case 'charge': {
+        anim = 'gallop';
+        this.speed = Math.min(this.vmax, this.speed + 10 * dt);
+        if (this.lured) {
+          const tgt = V().copy(T).addScaledVector(this.lureSide, 1.75).addScaledVector(this.fwd, 4);
+          this.steer(tgt, 3.6, dt);
+          if (!this.nearFired && D < 2.0) { this.nearFired = true; ctx.onNear?.(); }
+        } else {
+          this.steer(V().copy(T).addScaledVector(V().subVectors(T, this.pos).normalize(), 0.4), 1.15, dt);
+          if (D < 0.85 && ctx.torero.vulnerable) {
+            this.act.attack?.reset().setEffectiveWeight(1).play(); this.attackT = 0.6;
+            ctx.onGore?.(this.fwd.clone());
+            this.state = 'runout'; this.t = 0; break;
+          }
+        }
+        const rel = V().subVectors(T, head);
+        if (rel.dot(this.fwd) < -0.2) {
+          const lat = Math.abs(this.fwd.x * (T.z - this.pos.z) - this.fwd.z * (T.x - this.pos.x));
+          ctx.onPassed?.(lat, this.lured);
+          this.state = 'runout'; this.t = 0;
+        }
+        if (this.t > 5) { this.state = 'runout'; this.t = 0; }
+        break;
+      }
+      case 'exit': {
+        anim = 'gallop';
+        this.speed = Math.min(this.speed + 6 * dt, 8);
+        this.steer(this.exitTo, 2.5, dt);
+        if (this.pos.distanceTo(this.exitTo) < 1.2) { this.state = 'hidden'; this.root.visible = false; ctx.onExited?.(); }
+        break;
+      }
+    }
+
+    // éviter la barrière (sauf entrée/sortie)
+    if (this.state !== 'enter' && this.state !== 'exit') {
+      const r = Math.hypot(this.pos.x, this.pos.z);
+      if (r > R - 3.5 && this.fwd.x * this.pos.x + this.fwd.z * this.pos.z > 0) this.steer(V(0, 0, 0), 2.4 + (r - (R - 3.5)), dt);
+    }
+    this.pos.addScaledVector(this.fwd, this.speed * dt);
+    if (this.state !== 'enter' && this.state !== 'exit') {
+      const r = Math.hypot(this.pos.x, this.pos.z);
+      if (r > R - 1.4) this.pos.multiplyScalar((R - 1.4) / r);
+    }
+    this.root.rotation.y = this.yaw;
+
+    // poussière sous les sabots au galop
+    if (anim === 'gallop' && this.speed > 4) {
+      this.stepT -= dt;
+      if (this.stepT <= 0) { this.stepT = 0.07; ctx.onHoof?.(V().copy(this.pos).addScaledVector(this.fwd, (Math.random() - 0.5) * this.len * 0.6), this.speed); }
+    }
+
+    // mélange des animations
+    this.attackT -= dt;
+    const tw = { idle: 0, low: 0, walk: 0, gallop: 0 };
+    tw[anim] = 1;
+    for (const k in tw) {
+      this.weights[k] += (tw[k] - this.weights[k]) * Math.min(1, dt * 6);
+      this.act[k]?.setEffectiveWeight(this.weights[k] * (this.attackT > 0 ? 0.3 : 1));
+    }
+    if (this.attackT <= 0 && this.act.attack?.isRunning()) this.act.attack.fadeOut(0.2);
+    if (this.act.gallop) this.act.gallop.timeScale = THREE.MathUtils.clamp(this.speed / 8, 0.7, 1.5);
+    if (this.act.walk) this.act.walk.timeScale = THREE.MathUtils.clamp(this.speed / 1.2, 0.6, 1.4);
+    this.mixer.update(dt);
+  }
+}
