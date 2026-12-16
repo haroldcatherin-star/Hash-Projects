@@ -51,7 +51,13 @@ export class Bull {
     this.attackT = 0; this.pawT = 0; this.stepT = 0;
     this.on = {};
     this.fwd = V();
+    this.temper = { prep: [2, 2.3], hook: 1, feint: 0, stubborn: false, rebound: 1 };
+    this.feinted = false;
   }
+
+  // caractère : temps de préparation, feintes, virage sur le torero, retour rapide
+  setTemper(t) { this.temper = t; this.prep = t.prep[0]; }
+  rollPrep() { const [a, b] = this.temper.prep; this.prep = a + Math.random() * (b - a); this.feinted = false; }
 
   setCoat(i) {
     const c = COATS[i % COATS.length];
@@ -105,20 +111,21 @@ export class Bull {
       case 'runout': {
         this.speed = Math.max(1.0, this.speed - 7.5 * dt);
         anim = this.speed > 3 ? 'gallop' : 'walk';
-        if (this.speed <= 1.05 && this.t > 0.6) { this.state = 'recover'; this.t = 0; }
+        this.speed = Math.max(1.0, this.speed - 7.5 * (this.temper.rebound - 1) * dt);
+        if (this.speed <= 1.05 && this.t > 0.6 / this.temper.rebound) { this.state = 'recover'; this.t = 0; }
         break;
       }
       case 'recover': {
         anim = 'walk';
         const dist = this.pos.distanceTo(T);
-        if (dist < 7.5 && this.t < 4) {
+        if (dist < 7.5 / Math.sqrt(this.temper.rebound) && this.t < 4) {
           // trop près : s'éloigne un peu avant de se retourner
           const away = V().subVectors(this.pos, T).add(this.pos).setY(0);
           this.steer(away, 1.8, dt); this.speed = 1.4;
         } else {
-          const d = this.steer(T, 1.7, dt);
+          const d = this.steer(T, 1.7 * this.temper.rebound, dt);
           this.speed = d > 0.3 ? 1.1 : 0.5;
-          if (d < 0.2) { this.state = 'prepare'; this.t = 0; ctx.onPrepare?.(); }
+          if (d < 0.2) { this.state = 'prepare'; this.t = 0; this.rollPrep(); ctx.onPrepare?.(); }
         }
         break;
       }
@@ -127,7 +134,20 @@ export class Bull {
         this.steer(T, 1.2, dt);
         this.pawT -= dt;
         if (this.pawT <= 0) { this.pawT = 0.55; ctx.onPaw?.(V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.3)); }
-        if (this.t > this.prep) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); }
+        if (this.t > this.prep) {
+          // le méfiant fait parfois une fausse charge avant la vraie
+          if (!this.feinted && Math.random() < this.temper.feint) { this.feinted = true; this.state = 'feint'; this.t = 0; ctx.onFeint?.(); }
+          else { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); }
+        }
+        break;
+      }
+      case 'feint': {
+        // départ au galop… puis freinage net et retour à la préparation
+        anim = this.t < 0.55 ? 'gallop' : 'low';
+        this.speed = this.t < 0.55 ? Math.min(6, this.speed + 12 * dt) : Math.max(0, this.speed - 16 * dt);
+        this.steer(T, 1.2, dt);
+        if (D < 3.2) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); break; }
+        if (this.t > 1.0 && this.speed < 0.2) { this.state = 'prepare'; this.t = this.prep * 0.45; }
         break;
       }
       case 'charge': {
@@ -138,7 +158,7 @@ export class Bull {
           this.steer(tgt, 3.6, dt);
           if (!this.nearFired && D < 2.0) { this.nearFired = true; ctx.onNear?.(); }
         } else {
-          this.steer(V().copy(T).addScaledVector(V().subVectors(T, this.pos).normalize(), 0.4), 1.15, dt);
+          this.steer(V().copy(T).addScaledVector(V().subVectors(T, this.pos).normalize(), 0.4), 1.15 * this.temper.hook, dt);
           if (D < 0.85 && ctx.torero.vulnerable) {
             this.act.attack?.reset().setEffectiveWeight(1).play(); this.attackT = 0.6;
             ctx.onGore?.(this.fwd.clone());

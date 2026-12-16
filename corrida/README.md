@@ -3,6 +3,13 @@
 Jeu autonome (indépendant de Fonsai), en Three.js, avec une vue à la 3ᵉ personne derrière le torero.
 Le but : attendre la charge du taureau et faire la passe de cape au dernier moment. Il n'y a pas de mise à mort.
 
+Deux modes :
+- **Carrière** : six corridas de 3 taureaux à débloquer. Chaque taureau a un caractère (noble, vif, méfiant, têtu, brave)
+  et 1 min 40 de faena, avec deux avis. Selon l'ovation, la foule lance des objets (roses, foulards, éventails, chapeaux,
+  œillet d'or rare) que l'on ramasse pendant le tour d'honneur. On gagne des pesetas ; la progression est sauvegardée
+  dans le navigateur (`localStorage`, clé `ole.save.v1`).
+- **Défi sans fin** : les taureaux s'enchaînent jusqu'à la 3ᵉ cogida, pour le record.
+
 ## Lancer
 
 ```bash
@@ -24,7 +31,9 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/crowd.js` | Foule (modèles figés dans une pose, répétés en instances) et mouchoirs |
 | `src/torero.js` | Torero : habit de lumière procédural, montera, bras en IK qui tiennent la cape |
 | `src/cape.js` | Cape en tissu simulé (Verlet, vent, collisions avec le torero et le taureau) |
-| `src/bull.js` | Taureau : animations, IA (préparation, charge, suivi du leurre, sortie) |
+| `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères |
+| `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, objets, sauvegarde |
+| `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
 | `src/fx.js` | Poussière, pétales, post-traitement (bloom, vignette, grain) |
 | `src/audio.js` | Sons synthétisés : foule, « olé », sabots, trompette |
 | `models/` | Modèles Quaternius (Poly Pizza, CC0) |

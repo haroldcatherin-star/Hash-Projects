@@ -102,5 +102,16 @@ export class Audio {
       t += d;
     }
   }
+  // petit carillon quand le torero ramasse un objet
+  pick(rare = false) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime;
+    (rare ? [880, 1108.7, 1318.5, 1760] : [987.8, 1318.5]).forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain(), s = t + i * 0.07;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(rare ? 0.3 : 0.22, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.4);
+      o.connect(g).connect(this.master); o.start(s); o.stop(s + 0.45);
+    });
+  }
   crowdLevel(v) { if (this.crowdGain) this.crowdGain.gain.setTargetAtTime(0.1 + v * 0.18, this.ctx.currentTime, 0.4); }
 }
