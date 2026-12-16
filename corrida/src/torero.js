@@ -6,16 +6,41 @@ const UP = new THREE.Vector3(0, 1, 0);
 const ease = t => t * t * (3 - 2 * t);
 
 // ---------- habit de lumière : motif doré procédural dans l'espace de la pose de référence
-function traje(mat, kind, u) {
+// L : réglages partagés par toutes les pièces de l'habit (couleur et brillance de la broderie, motif)
+function traje(mat, kind, u, L) {
   const m = mat.clone();
   m.onBeforeCompile = sh => {
     sh.uniforms.uBindM = u;
+    Object.assign(sh.uniforms, L);
     sh.vertexShader = 'uniform mat4 uBindM; varying vec3 vPB; varying vec3 vNB;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPB = (uBindM * vec4(position, 1.0)).xyz; vNB = normalize(mat3(uBindM) * normal);`);
     sh.fragmentShader = `varying vec3 vPB; varying vec3 vNB;
+      uniform vec3 uGold; uniform float uGoldMetal; uniform float uGoldRough; uniform float uMotif;
+      // motifs de broderie (coordonnées en mètres sur le corps)
+      float motifPat(vec3 p) {
+        if (uMotif < 0.5) { // arabesques
+          float ar = sin(p.x * 55.0 + 2.0 * sin(p.y * 40.0)) * sin(p.y * 48.0 + 2.0 * sin(p.z * 45.0 + p.x * 20.0));
+          return smoothstep(0.55, 0.75, ar);
+        }
+        if (uMotif < 1.5) { // fleurs
+          vec2 q = vec2(p.x + p.z * 0.6, p.y) * 11.0; vec2 id = floor(q); vec2 c = fract(q) - 0.5;
+          c += 0.1 * vec2(sin(id.y * 3.1 + id.x), cos(id.x * 2.7 - id.y));
+          float r = length(c), a = atan(c.y, c.x), pe = 0.24 + 0.1 * cos(a * 5.0 + id.x);
+          return max((1.0 - smoothstep(pe - 0.035, pe, r)) * smoothstep(0.06, 0.09, r), 1.0 - smoothstep(0.035, 0.05, r));
+        }
+        if (uMotif < 2.5) { // flammes
+          float x = (p.x + p.z * 0.7) * 14.0, id = floor(x), f = fract(x) - 0.5;
+          float h = fract(p.y * 4.5 + 0.37 * id);
+          float w = pow(1.0 - h, 1.4) * 0.42;
+          return 1.0 - smoothstep(w - 0.05, w, abs(f + 0.09 * sin(h * 10.0 + id * 2.0)));
+        }
+        // losanges
+        vec2 q = vec2(p.x + p.z * 0.6, p.y) * 13.0;
+        float d = abs(fract(q.x + q.y) - 0.5) + abs(fract(q.x - q.y) - 0.5);
+        return 1.0 - smoothstep(0.07, 0.13, abs(d - 0.5));
+      }
       float goldMask(vec3 p, vec3 n) {
-        float ar = sin(p.x * 55.0 + 2.0 * sin(p.y * 40.0)) * sin(p.y * 48.0 + 2.0 * sin(p.z * 45.0 + p.x * 20.0));
-        float arab = smoothstep(0.55, 0.75, ar);
+        float arab = motifPat(p);
         float seq = smoothstep(0.8, 0.95, sin(p.x * 140.0) * sin(p.y * 140.0) * sin(p.z * 140.0 + 1.0));
         float g;
         ${kind === 'jacket' ? `
@@ -34,11 +59,11 @@ function traje(mat, kind, u) {
         vec3 pm = vPB;
         float gold = goldMask(pm, normalize(vNB));
         ${kind === 'socks' ? 'float shoe = 1.0 - smoothstep(0.07, 0.09, pm.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), shoe);' : ''}
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.48, 0.12), gold);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGold, gold);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.38, gold);`)
+        roughnessFactor = mix(roughnessFactor, uGoldRough, gold);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 1.0, gold);`);
+        metalnessFactor = mix(metalnessFactor, uGoldMetal, gold);`);
   };
   m.customProgramCacheKey = () => 'traje-' + kind;
   return m;
@@ -55,6 +80,15 @@ function montera() {
   }
   const top = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.12, 8, 24), black);
   top.rotation.x = Math.PI / 2; top.position.y = 0.48; top.scale.set(1.2, 1, 1); g.add(top);
+  // décor en option : liseré doré, pompons sur les côtés
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd9a63a, metalness: 1, roughness: 0.35 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), gold);
+  band.rotation.x = Math.PI / 2; band.position.y = 0.03; band.scale.set(1.01, 0.93, 1); g.add(band);
+  const pomp = new THREE.Group();
+  for (const x of [-1.28, 1.28]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), gold); b.position.set(x, -0.05, -0.05); pomp.add(b); }
+  g.add(pomp);
+  band.visible = pomp.visible = false;
+  g.userData = { band, pomp, black, gold };
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
@@ -121,6 +155,8 @@ export class Torero {
     m.position.y = -box.min.y * this.scale - 1;
     this.pivot.add(m);
     this.root.updateMatrixWorld(true);
+    this.L = { uGold: { value: new THREE.Color(0.72, 0.48, 0.12) }, uGoldMetal: { value: 1 }, uGoldRough: { value: 0.38 }, uMotif: { value: 0 } };
+    this.suit = []; this.skin = null; this.hair = null;
     m.traverse(o => {
       if (!o.isMesh) return;
       // matrice géométrie → mètres dans le repère du torero (pieds à y = 0), figée en pose de référence
@@ -128,10 +164,11 @@ export class Torero {
       o.castShadow = true; o.receiveShadow = true;
       o.frustumCulled = false;
       const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(mt => {
-        if (mt.name === 'Shirt') { const t = traje(mt, 'jacket', u); t.color.set(0x7d0a17); t.roughness = 0.5; return t; }
-        if (mt.name === 'Pants') { const t = traje(mt, 'pants', u); t.color.set(0x7d0a17); t.roughness = 0.5; return t; }
-        if (mt.name === 'Socks') { const t = traje(mt, 'socks', u); t.color.set(0xf2a3b8); t.roughness = 0.7; return t; }
-        if (mt.name === 'Hair') { const t = mt.clone(); t.color.set(0x0d0907); return t; }
+        if (mt.name === 'Shirt') { const t = traje(mt, 'jacket', u, this.L); t.color.set(0x7d0a17); t.roughness = 0.5; this.suit.push(t); return t; }
+        if (mt.name === 'Pants') { const t = traje(mt, 'pants', u, this.L); t.color.set(0x7d0a17); t.roughness = 0.5; this.suit.push(t); return t; }
+        if (mt.name === 'Socks') { const t = traje(mt, 'socks', u, this.L); t.color.set(0xf2a3b8); t.roughness = 0.7; return t; }
+        if (mt.name === 'Hair') { const t = mt.clone(); t.color.set(0x0d0907); this.hair = t; return t; }
+        if (mt.name === 'Skin') { const t = mt.clone(); this.skin = t; return t; }
         return mt;
       });
       o.material = Array.isArray(o.material) ? mats : mats[0];
@@ -154,6 +191,7 @@ export class Torero {
     mt.scale.setScalar(0.105);
     mt.position.set(hp.x, 1.78 - 0.035, hp.z - 0.01);
     this.root.add(mt); this.b.head.attach(mt);
+    this.montera = mt;
 
     this.mixer = new THREE.AnimationMixer(m);
     // pose de repos de chaque os : remise à zéro avant chaque image (évite l'accumulation
@@ -184,6 +222,16 @@ export class Torero {
     this.remateFrom = null;
     this.arms = 1;
     this.sprint = false;
+  }
+
+  // apparence : { suit: '#hex', gold: [r,g,b] (linéaire), metal, rough, motif: 0..3, skin: '#hex', hair: '#hex', trim: 0..2 }
+  setLook(l) {
+    for (const t of this.suit) t.color.set(l.suit);
+    this.L.uGold.value.setRGB(...l.gold); this.L.uGoldMetal.value = l.metal; this.L.uGoldRough.value = l.rough; this.L.uMotif.value = l.motif;
+    if (this.skin && l.skin) this.skin.color.set(l.skin);
+    if (this.hair && l.hair) this.hair.color.set(l.hair);
+    const md = this.montera.userData;
+    md.band.visible = l.trim >= 1; md.pomp.visible = l.trim >= 2;
   }
 
   get vulnerable() { return this.invuln <= 0 && !['tossed', 'down', 'getup'].includes(this.mode); }
@@ -371,8 +419,10 @@ export class Torero {
     this.arms += ((holdArms ? 1 : 0) - this.arms) * Math.min(1, dt * 6);
     if (this.arms > 0.5) {
       const rot = P.rot + P.twist + this.twist;
-      const lL = V(P.spread, P.y + P.lead, P.fwd).applyAxisAngle(UP, rot);
-      const lR = V(-P.spread, P.y - P.lead, P.fwd).applyAxisAngle(UP, rot);
+      let lL = V(P.spread, P.y + P.lead, P.fwd).applyAxisAngle(UP, rot);
+      let lR = V(-P.spread, P.y - P.lead, P.fwd).applyAxisAngle(UP, rot);
+      // vestiaire : la cape pend sur le côté gauche, l'habit reste visible
+      if (m === 'show') { lL = V(0.4, 0.98, 0.12); lR = V(0.12, 1.08, 0.3); }
       const wL = this.root.localToWorld(lL), wR = this.root.localToWorld(lR);
       const back = V(0, 0, -1).applyAxisAngle(UP, this.yaw);
       const sh = this.b.uaL.getWorldPosition(V());

@@ -10,6 +10,7 @@ import { Dust, motes, Petals, makeComposer } from './fx.js';
 import { Audio } from './audio.js';
 import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave } from './career.js';
 import { Throwables } from './collect.js';
+import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, randomApodo } from './wardrobe.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -45,6 +46,7 @@ import { Throwables } from './collect.js';
   const audio = new Audio();
   const throwables = new Throwables(scene);
   const save = loadSave();
+  save.look = Object.assign({ ...DEFAULT_LOOK }, save.look); save.owned = save.owned || {}; save.apodo = save.apodo || 'El Novato';
 
   // ---------- état du jeu
   const G = {
@@ -139,6 +141,13 @@ import { Throwables } from './collect.js';
       _p.set(T.x + Math.sin(a) * 5.2, 1.6 + Math.sin(cam.t * 0.4) * 0.3, T.z + Math.cos(a) * 5.2); _l.set(T.x, 1.35, T.z);
       cam.pos.lerp(_p, 1 - Math.exp(-dt * 3)); cam.look.lerp(_l, 1 - Math.exp(-dt * 4));
       fov = 42;
+    } else if (cam.mode === 'wardrobe') {
+      // vitrine : la caméra tourne doucement autour du torero (ou suit le doigt)
+      if (!cam.drag) cam.wa += dt * 0.16;
+      const T = torero.pos, tall = camera.aspect < 0.9 || innerWidth <= 700, d = tall ? 8.6 : 4.4;
+      _p.set(T.x + Math.sin(cam.wa) * d, 1.4, T.z + Math.cos(cam.wa) * d); _l.set(T.x, 0.98, T.z);
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 5)); cam.look.lerp(_l, 1 - Math.exp(-dt * 5));
+      fov = tall ? 36 : 34;
     } else if (cam.mode === 'over') {
       cam.t += dt;
       const T = torero.pos;
@@ -440,12 +449,12 @@ import { Throwables } from './collect.js';
     cam.mode = 'toGame'; cam.t = 0; cam.yawV = 0; cam.from = { p: cam.pos.clone(), l: cam.look.clone() };
     G.buffer = null;
     cam.yaw = Math.atan2(torero.pos.x - arena.torilPos.x, torero.pos.z - arena.torilPos.z);
-    ['title', 'over', 'help', 'credits', 'pause', 'career', 'results', 'vuelta'].forEach(id => show(id, false));
+    ['title', 'over', 'help', 'credits', 'pause', 'career', 'results', 'vuelta', 'wardrobe'].forEach(id => show(id, false));
     show('hud', true); show('pauseBtn', true); show('touch', coarse);
     lastHud = ''; hint(''); bars(false);
     if (mode === 'career') {
       const c = CORRIDAS[ci];
-      banner(c.name, `${c.place} · ${c.month}`, 2.2);
+      banner(c.name, `${save.apodo} · ${c.place}`, 2.2);
       later(2.5, startBull);
     } else startBull();
   }
@@ -478,7 +487,7 @@ import { Throwables } from './collect.js';
     }
     later(1.5, () => {
       $('resTitle').textContent = failed ? 'À l’infirmerie' : tri === 3 ? 'Sortie par la grande porte !' : tri ? 'Belle corrida' : 'Corrida terminée';
-      $('resPlace').textContent = `${c.name} · ${c.place}`;
+      $('resPlace').textContent = `${save.apodo} · ${c.name} · ${c.place}`;
       $('resBulls').innerHTML = G.results.map(r => {
         const R0 = RESULTS[r.res];
         return `<li><span><b>${r.info.name}</b> <small>${TEMPERS[r.info.temper].label} · ${r.info.kg} kg</small></span><em class="r${R0.rank}">${R0.label}</em></li>`;
@@ -511,11 +520,108 @@ import { Throwables } from './collect.js';
   function toTitle() {
     G.state = 'title'; cam.mode = 'orbit';
     timers.length = 0; throwables.clear(); crowd.wave(false);
-    ['over', 'pause', 'hud', 'touch', 'pauseBtn', 'career', 'results', 'vuelta'].forEach(id => show(id, false));
+    ['over', 'pause', 'hud', 'touch', 'pauseBtn', 'career', 'results', 'vuelta', 'wardrobe'].forEach(id => show(id, false));
     show('title', true);
-    $('bestLine').textContent = [G.best ? `Record : ${fmt(G.best)} points` : '', save.money ? `${fmt(save.money)} pesetas` : ''].filter(Boolean).join(' · ');
+    $('bestLine').textContent = [save.apodo, G.best ? `Record : ${fmt(G.best)} points` : '', save.money ? `${fmt(save.money)} pesetas` : ''].filter(Boolean).join(' · ');
     bars(false); hint('');
   }
+
+  // ---------- vestiaire : essayer, acheter, porter
+  const W = { tab: 'traje', sel: null, from: 'title' };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function applyLook(sel) { const l = lookOf(sel); torero.setLook(l.torero); cape.setColors(l.cape.front, l.cape.back); }
+  const MOTIF_SVG = {
+    0: '<path d="M4 30c6-12 12 2 18-8s12 0 14-6M6 14c5 4 10-6 15-1s9 8 14 3" stroke="#e7b53f" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    1: [[12, 12], [32, 14], [20, 30], [36, 34], [6, 34]].map(([x, y]) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="2.6" ry="4.6" transform="rotate(${a}) translate(0 -4)" fill="#e7b53f"/>`).join('')}<circle r="1.8" fill="#7a0c16"/></g>`).join(''),
+    2: [6, 18, 30].map(x => `<path d="M${x} 40c-5-8 2-12 0-22 6 6 9 14 4 22z" fill="#e7b53f"/>`).join(''),
+    3: '<path d="M0 22 11 11 22 22 33 11 44 22M0 22l11 11 11-11 11 11 11-11M11 0 0 11M33 0l11 11M11 44 0 33M33 44l11-11" stroke="#e7b53f" stroke-width="2.4" fill="none"/>',
+  };
+  function chip(cat, it) {
+    if (cat === 'traje' || cat === 'peau') return `<span class="chip" style="background:${it.hex}"></span>`;
+    if (cat === 'bordado') return `<span class="chip" style="background:linear-gradient(135deg,${css(it.rgb.map(v => v * 2.2 + 0.05))},${css(it.rgb)} 55%,${css(it.rgb.map(v => v * 0.35))})"></span>`;
+    if (cat === 'cape') return `<span class="chip" style="background:linear-gradient(135deg,${css(it.front)} 50%,${css(it.back)} 50%)"></span>`;
+    if (cat === 'motif') return `<svg class="chip" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" fill="#7d0a17"/>${MOTIF_SVG[it.n]}</svg>`;
+    // montera
+    return `<svg class="chip" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" fill="#3a2a22"/><path d="M8 30q0-14 14-14t14 14z" fill="#0c0b0b"/><circle cx="10" cy="27" r="6" fill="#0c0b0b"/><circle cx="34" cy="27" r="6" fill="#0c0b0b"/>${it.trim >= 1 ? '<path d="M6 30h32" stroke="#e7b53f" stroke-width="2.6"/>' : ''}${it.trim >= 2 ? '<circle cx="5" cy="29" r="3.4" fill="#e7b53f"/><circle cx="39" cy="29" r="3.4" fill="#e7b53f"/>' : ''}</svg>`;
+  }
+  function priceTxt(it) { return [it.price ? `${fmt(it.price)} pesetas` : '', it.clavel ? `${it.clavel} œillets d’or` : ''].filter(Boolean).join(' + ') || 'Gratuit'; }
+  function wardrobeFrame(on) {
+    if (!on) { camera.clearViewOffset(); return; }
+    const W0 = innerWidth, H0 = innerHeight;
+    if (W0 <= 700 || W0 / H0 < 0.9) camera.setViewOffset(W0, H0, 0, H0 * 0.28, W0, H0);
+    else camera.setViewOffset(W0, H0, (Math.min(430, W0 * 0.42) + 16) / 2, 0, W0, H0);
+  }
+  function openWardrobe(from) {
+    audio.start();
+    W.from = from; W.sel = { ...save.look };
+    G.state = 'wardrobe';
+    ['title', 'career', 'results', 'over'].forEach(id => show(id, false));
+    timers.length = 0; throwables.clear(); crowd.wave(false);
+    bull.state = 'hidden'; bull.root.visible = false;
+    torero.reset(V(0, 0, 0), 2.2);
+    torero.mode = 'show';
+    torero.update(0, V(), null); cape.pinWeight = 1; cape.reset(torero.handL, torero.handR);
+    cam.mode = 'wardrobe'; cam.wa = torero.yaw + 0.45; cam.drag = null;
+    wardrobeFrame(true);
+    show('wardrobe', true);
+    renderWardrobe();
+    $('wBack').focus();
+  }
+  function closeWardrobe() {
+    applyLook(save.look); wardrobeFrame(false); torero.mode = 'stance';
+    show('wardrobe', false); cam.drag = null;
+    if (W.from === 'career') { cam.mode = 'orbit'; openCareer(); } else toTitle();
+  }
+  function renderWardrobe() {
+    $('wMoney').textContent = `${fmt(save.money)} pesetas`;
+    $('wClavel').innerHTML = `${icon('clavel')} ${save.items.clavel || 0} œillet${(save.items.clavel || 0) > 1 ? 's' : ''} d’or`;
+    $('wTabs').innerHTML = [...CATS, 'apodo'].map(k => `<button role="tab" aria-selected="${k === W.tab}" data-t="${k}">${k === 'apodo' ? 'Surnom' : SHOP[k].label}${k !== 'apodo' && !owns(save, k, W.sel[k]) ? '<i class="trial" title="Essai pas encore acheté"></i>' : ''}</button>`).join('');
+    if (W.tab === 'apodo') {
+      $('wGrid').innerHTML = `<label class="wap">Ton nom de torero<input id="wApodo" maxlength="24" value="${esc(save.apodo)}" autocomplete="off"></label>
+        <button class="ghost wrand" id="wRand">Un surnom au hasard</button>
+        <p class="wnote">Il est annoncé au début de chaque corrida et figure sur ton bilan.</p>`;
+      $('wApodo').addEventListener('input', e => { save.apodo = e.target.value.trim().slice(0, 24) || 'El Novato'; writeSave(save); });
+      $('wRand').onclick = () => { save.apodo = randomApodo(); $('wApodo').value = save.apodo; writeSave(save); };
+      $('wBuy').hidden = true;
+      return;
+    }
+    const cat = W.tab;
+    $('wGrid').innerHTML = SHOP[cat].items.map(it => {
+      const own = owns(save, cat, it.id), worn = save.look[cat] === it.id, sel = W.sel[cat] === it.id;
+      const st = worn ? 'Porté' : own ? 'À toi' : priceTxt(it);
+      return `<button class="sw${sel ? ' on' : ''}${own ? '' : ' lock'}" data-id="${it.id}" aria-pressed="${sel}">${chip(cat, it)}<b>${it.name}</b><small>${st}</small></button>`;
+    }).join('');
+    const it = item(cat, W.sel[cat]);
+    if (owns(save, cat, it.id)) { $('wBuy').hidden = true; return; }
+    const why = blocker(save, it);
+    $('wBuy').hidden = false;
+    $('wBuyName').textContent = `${it.name} · ${priceTxt(it)}`;
+    $('wWhy').textContent = why || 'Essayé : achète-le pour le garder';
+    $('wWhy').classList.toggle('ok', !why);
+    $('wBuyBtn').textContent = 'Acheter'; $('wBuyBtn').disabled = !!why;
+  }
+  $('wTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; W.tab = b.dataset.t; renderWardrobe(); });
+  $('wGrid').addEventListener('click', e => {
+    const b = e.target.closest('.sw'); if (!b) return;
+    const cat = W.tab, id = b.dataset.id;
+    W.sel[cat] = id; applyLook(W.sel);
+    if (owns(save, cat, id) && save.look[cat] !== id) { save.look[cat] = id; writeSave(save); }
+    audio.whoosh(0.25);
+    renderWardrobe();
+  });
+  $('wBuyBtn').onclick = () => {
+    const cat = W.tab, it = item(cat, W.sel[cat]);
+    if (!buy(save, cat, it)) return;
+    save.look[cat] = it.id; writeSave(save);
+    audio.pick(true); audio.cheer(0.5, 1.5);
+    renderWardrobe();
+  };
+  $('wBack').onclick = closeWardrobe;
+  // glisser sur l'arène pour tourner autour du torero
+  $('c').addEventListener('pointerdown', e => { if (G.state === 'wardrobe') { cam.drag = { x: e.clientX, a: cam.wa }; $('c').setPointerCapture(e.pointerId); } });
+  $('c').addEventListener('pointermove', e => { if (G.state === 'wardrobe' && cam.drag) cam.wa = cam.drag.a - (e.clientX - cam.drag.x) * 0.009; });
+  const endDrag = () => { cam.drag = null; };
+  $('c').addEventListener('pointerup', endDrag); $('c').addEventListener('pointercancel', endDrag);
 
   // ---------- écran de carrière : les affiches des corridas
   const ICONS = {
@@ -570,6 +676,7 @@ import { Throwables } from './collect.js';
     if (e.code === 'Escape' || e.code === 'KeyP') pause(!paused);
     if (e.code === 'Enter' && G.state === 'title' && $('help').hidden && $('credits').hidden) { e.preventDefault(); openCareer(); }
     if (e.code === 'Escape' && G.state === 'career') toTitle();
+    if (e.code === 'Escape' && G.state === 'wardrobe') closeWardrobe();
   });
   addEventListener('keyup', e => keys.delete(e.code));
   const sprinting = () => keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -618,6 +725,8 @@ import { Throwables } from './collect.js';
   $('endless').onclick = () => startGame('endless', 0);
   $('again').onclick = () => startGame('endless', 0);
   $('careerBack').onclick = toTitle;
+  $('wardBtn').onclick = () => openWardrobe('title');
+  $('careerWard').onclick = () => openWardrobe('career');
   $('resNext').onclick = openCareer;
   $('resAgain').onclick = () => startGame('career', G.ci);
   $('toTitle').onclick = toTitle;
@@ -638,6 +747,7 @@ import { Throwables } from './collect.js';
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    if (G.state === 'wardrobe') wardrobeFrame(true);
   });
 
   // ---------- collisions : barrière, burladeros, corps du taureau
@@ -790,6 +900,7 @@ import { Throwables } from './collect.js';
       torero = new Torero(tor, scene);
       bull = new Bull(taureau, scene);
       cape = new Cape(scene, quality.high ? {} : { cols: 30, rows: 17 });
+      applyLook(save.look);
       torero.reset(V(-3, 0, 0), Math.PI / 2);
       torero.update(0, V(), arena.torilPos);
       cape.reset(torero.handL, torero.handR);
@@ -797,7 +908,7 @@ import { Throwables } from './collect.js';
       renderer.compile(scene, camera);
       show('loading', false);
       toTitle();
-      window.__ole = { G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, endBull, openCareer, finishCorrida, toTitle, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
+      window.__ole = { G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
     } catch (err) {
       $('loadTxt').textContent = 'Impossible de charger l’arène. Recharge la page.';
       console.error(err);

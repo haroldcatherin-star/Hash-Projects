@@ -10,6 +10,10 @@ Deux modes :
   dans le navigateur (`localStorage`, clé `ole.save.v1`).
 - **Défi sans fin** : les taureaux s'enchaînent jusqu'à la 3ᵉ cogida, pour le record.
 
+**Vestiaire** : les pesetas achètent des habits de lumière (9 couleurs), des broderies (or, argent, cuivre, jais),
+des motifs (arabesques, fleurs, losanges, flammes), des capes, des montera et un surnom de torero annoncé à chaque
+corrida. On essaie avant d'acheter ; certains objets demandent des œillets d'or ou une corrida terminée.
+
 ## Lancer
 
 ```bash
@@ -34,6 +38,7 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères |
 | `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, objets, sauvegarde |
 | `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
+| `src/wardrobe.js` | Vestiaire : catalogue (habits, broderies, motifs, capes, montera, visage), prix, achat, surnom |
 | `src/fx.js` | Poussière, pétales, post-traitement (bloom, vignette, grain) |
 | `src/audio.js` | Sons synthétisés : foule, « olé », sabots, trompette |
 | `models/` | Modèles Quaternius (Poly Pizza, CC0) |

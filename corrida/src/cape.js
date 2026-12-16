@@ -66,10 +66,14 @@ export class Cape {
       color: 0xffffff, roughness: 0.72, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xffc0d8),
       side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
     });
+    // couleurs de la face (vers le taureau) et du revers, réglables depuis le vestiaire
+    this.uFront = { value: new THREE.Color().setRGB(0.62, 0.035, 0.16) };
+    this.uBack = { value: new THREE.Color().setRGB(0.92, 0.62, 0.05) };
     mat.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 front = vec3(0.62, 0.035, 0.16);
-        vec3 back = vec3(0.92, 0.62, 0.05);
+      sh.uniforms.uFront = this.uFront; sh.uniforms.uBack = this.uBack;
+      sh.fragmentShader = 'uniform vec3 uFront; uniform vec3 uBack;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 front = uFront;
+        vec3 back = uBack;
         vec3 base = gl_FrontFacing ? front : back;
         vec2 e = min(vUv, 1.0 - vUv);
         float hem = 1.0 - smoothstep(0.0, 0.022, min(e.x * 1.6, vUv.y));
@@ -112,6 +116,8 @@ export class Cape {
     const fw = x === g ? 0 : this.dxTop * 0.55, fx = -d.z, fz = d.x; // avant = ligne des mains × haut
     return out.set((hL.x + hR.x) / 2 + d.x * o + fx * fw, (hL.y + hR.y) / 2 + d.y * o - (x === g ? 0 : 0.012), (hL.z + hR.z) / 2 + d.z * o + fz * fw);
   }
+
+  setColors(front, back) { this.uFront.value.setRGB(...front); this.uBack.value.setRGB(...back); }
 
   // place toute la cape d'un coup suspendue sous les mains
   reset(hL, hR) {
