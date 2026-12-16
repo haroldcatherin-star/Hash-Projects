@@ -73,7 +73,10 @@ export class Bull {
     const a = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.35).setY(1.0);
     const b = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.42).setY(0.95);
     const h = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.5).setY(1.35);
-    return [{ a, b, r: 0.42 }, { a: b, b: h, r: 0.26 }];
+    // pattes : une capsule basse le long du corps
+    const la = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.3).setY(0.32);
+    const lb = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.36).setY(0.32);
+    return [{ a, b, r: 0.42 }, { a: b, b: h, r: 0.26 }, { a: la, b: lb, r: 0.2 }];
   }
 
   steer(target, rate, dt) {

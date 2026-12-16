@@ -103,7 +103,7 @@ const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 
 // pose des mains (repère du corps : avant = +Z, gauche = +X)
-const STANCE = { spread: 0.5, y: 1.06, fwd: 0.44, rot: 0, twist: 0, lean: 0, lead: 0 };
+const STANCE = { spread: 0.6, y: 1.04, fwd: 0.42, rot: 0, twist: 0, lean: 0, lead: 0 };
 
 export class Torero {
   constructor(gltf, scene) {
@@ -234,7 +234,7 @@ export class Torero {
           const u = this.passU, e = ease(u), arc = Math.sin(Math.PI * u);
           P.twist = s * 0.45 * e;
           P.rot = s * (-0.3 + 1.05 * e);
-          P.y = 1.06 - 0.2 * arc; P.fwd = 0.44 + 0.22 * arc; P.spread = 0.5 + 0.06 * arc;
+          P.y = 1.04 - 0.2 * arc; P.fwd = 0.42 + 0.22 * arc; P.spread = 0.6 + 0.04 * arc;
           P.lead = s * 0.1 * e; P.lean = 0.32 * arc;
         } else {
           const r = ease(Math.min(1, t / 0.6)), F = this.remateFrom;
@@ -246,7 +246,7 @@ export class Torero {
       case 'desplante': case 'triumph': {
         const u = ease(Math.min(1, t / 0.45));
         const pump = this.mode === 'triumph' ? Math.sin(t * 3) * 0.05 : 0;
-        P.spread = lerp(0.5, 0.82, u); P.y = lerp(1.06, 1.66, u) + pump; P.fwd = lerp(0.44, 0.16, u); P.lean = -0.14 * u; break;
+        P.spread = lerp(0.6, 0.82, u); P.y = lerp(1.04, 1.66, u) + pump; P.fwd = lerp(0.42, 0.16, u); P.lean = -0.14 * u; break;
       }
       case 'dodge': P.spread = 0.42; P.y = 1.12; P.fwd = 0.3; P.lean = -0.1; break;
     }
@@ -393,6 +393,6 @@ export class Torero {
   capsules() {
     const p = this.pos;
     if (this.mode === 'down' || this.mode === 'tossed') return [];
-    return [{ a: V(p.x, p.y + 0.2, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.21 }];
+    return [{ a: V(p.x, p.y + 0.12, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.2 }];
   }
 }

@@ -591,7 +591,7 @@ import { Audio } from './audio.js';
       crowd = buildCrowd(scene, { man: man2, woman, human }, quality);
       torero = new Torero(tor, scene);
       bull = new Bull(taureau, scene);
-      cape = new Cape(scene);
+      cape = new Cape(scene, quality.high ? {} : { cols: 30, rows: 17 });
       torero.reset(V(-3, 0, 0), Math.PI / 2);
       torero.update(0, V(), arena.torilPos);
       cape.reset(torero.handL, torero.handR);
