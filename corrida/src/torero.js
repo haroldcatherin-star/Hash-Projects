@@ -1,7 +1,7 @@
 // Torero : modèle « Man » (Quaternius) habillé en habit de lumière, montera, bras pilotés par IK.
 import * as THREE from 'three';
 
-const V = () => new THREE.Vector3();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
 const ease = t => t * t * (3 - 2 * t);
 
@@ -87,23 +87,44 @@ function twoBoneIK(up, low, end, target, pole) {
   aimBone(low, c, a.clone().addScaledVector(dir, dist));
 }
 
+// rotation d'un os autour d'un axe du monde (indépendant des axes locaux de l'os)
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion();
+function rotWorld(bone, axis, ang) {
+  if (!bone || Math.abs(ang) < 1e-5) return;
+  _qa.setFromAxisAngle(axis, ang);
+  bone.getWorldQuaternion(_qb);
+  _qa.multiply(_qb);
+  bone.parent.getWorldQuaternion(_qc).invert();
+  bone.quaternion.copy(_qc.multiply(_qa));
+  bone.updateMatrixWorld(true);
+}
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+
+// pose des mains (repère du corps : avant = +Z, gauche = +X)
+const STANCE = { spread: 0.5, y: 1.06, fwd: 0.44, rot: 0, twist: 0, lean: 0, lead: 0 };
+
 export class Torero {
   constructor(gltf, scene) {
     this.root = new THREE.Group();
     scene.add(this.root);
+    this.pivot = new THREE.Group(); // pivot au niveau du ventre, pour les chutes
+    this.pivot.position.y = 1;
+    this.root.add(this.pivot);
     const m = gltf.scene;
     this.model = m;
     const box = new THREE.Box3().setFromObject(m);
     const h = box.max.y - box.min.y;
     this.scale = 1.78 / h;
     m.scale.setScalar(this.scale);
-    m.position.y = -box.min.y * this.scale;
-    this.root.add(m);
-    m.updateMatrixWorld(true);
+    m.position.y = -box.min.y * this.scale - 1;
+    this.pivot.add(m);
+    this.root.updateMatrixWorld(true);
     m.traverse(o => {
       if (!o.isMesh) return;
       // matrice géométrie → mètres dans le repère du torero (pieds à y = 0), figée en pose de référence
-      const u = { value: o.matrixWorld.clone() };
+      const u = { value: new THREE.Matrix4().makeTranslation(0, 0, 0).multiply(o.matrixWorld) };
       o.castShadow = true; o.receiveShadow = true;
       o.frustumCulled = false;
       const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(mt => {
@@ -117,193 +138,261 @@ export class Torero {
     });
     const bone = n => { let f = null; m.traverse(o => { if (!f && o.isBone && o.name === n) f = o; }); return f; };
     this.b = {
-      head: bone('Head'), torso: bone('Torso'), abd: bone('Abdomen'), neck: bone('Neck'),
+      head: bone('Head'), torso: bone('Torso'), abd: bone('Abdomen'), hips: bone('Hips'),
       uaL: bone('UpperArmL'), laL: bone('LowerArmL'), hL: bone('PalmL'),
       uaR: bone('UpperArmR'), laR: bone('LowerArmR'), hR: bone('PalmR'),
     };
-    m.updateMatrixWorld(true);
-    // côté gauche réel du modèle (on veut gauche = +X local)
+    // premier os de la colonne sous les hanches (pour contre-tourner le buste)
+    let c = this.b.head;
+    while (c && c.parent && c.parent !== this.b.hips) c = c.parent;
+    this.b.spine = c && c.parent === this.b.hips ? c : null;
     this.flipLR = this.b.hL.getWorldPosition(V()).x < 0;
     if (this.flipLR) { [this.b.uaL, this.b.uaR] = [this.b.uaR, this.b.uaL]; [this.b.laL, this.b.laR] = [this.b.laR, this.b.laL]; [this.b.hL, this.b.hR] = [this.b.hR, this.b.hL]; }
     // montera posée sur la tête puis rattachée à l'os de la tête
     const mt = montera();
     const hp = this.b.head.getWorldPosition(V());
     mt.scale.setScalar(0.105);
-    mt.position.set(hp.x, box.max.y * this.scale - box.min.y * this.scale - 0.035, hp.z - 0.01);
+    mt.position.set(hp.x, 1.78 - 0.035, hp.z - 0.01);
     this.root.add(mt); this.b.head.attach(mt);
 
-    // animations
     this.mixer = new THREE.AnimationMixer(m);
+    // pose de repos de chaque os : remise à zéro avant chaque image (évite l'accumulation
+    // des rotations procédurales sur les os que les clips n'animent pas)
+    this.rest = [];
+    m.traverse(o => { if (o.isBone) this.rest.push([o, o.quaternion.clone(), o.position.clone()]); });
     const clip = re => gltf.animations.find(a => re.test(a.name));
     this.act = {};
-    for (const [k, re] of [['idle', /Man_Idle/], ['walk', /Man_Walk/], ['run', /Man_Run$/], ['jump', /Man_Jump/], ['death', /Man_Death/], ['clap', /Man_Clapping/]]) {
-      const c = clip(re); if (!c) continue;
-      const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); this.act[k] = a;
+    for (const [k, re] of [['idle', /Man_Idle/], ['walk', /Man_Walk/], ['run', /Man_Run$/]]) {
+      const cl = clip(re); if (!cl) continue;
+      const a = this.mixer.clipAction(cl); a.play(); a.setEffectiveWeight(0); this.act[k] = a;
     }
     this.act.idle.setEffectiveWeight(1);
-    for (const k of ['jump', 'death']) if (this.act[k]) { this.act[k].setLoop(THREE.LoopOnce); this.act[k].clampWhenFinished = true; this.act[k].stop(); }
     this.w = { idle: 1, walk: 0, run: 0 };
 
     this.pos = this.root.position;
-    this.yaw = 0;
+    this.yaw = 0; this.turnRate = 0;
     this.vel = V();
     this.mode = 'stance';
     this.t = 0;
     this.side = 1;
-    this.twist = 0;
+    this.legYaw = 0; this.twist = 0; this.headYaw = 0;
+    this.pose = { ...STANCE };
     this.handL = V(); this.handR = V();
     this.invuln = 0;
-    this.toss = { v: V(), spin: 0, ang: 0 };
-    this.arms = 1; // 1 = les bras tiennent la cape (IK), 0 = animation libre
+    this.toss = { v: V(), ang: 0 };
+    this.passU = 0; this.passDrive = null; this.phase = 'sweep';
+    this.remateFrom = null;
+    this.arms = 1;
+    this.sprint = false;
   }
 
-  get busy() { return this.mode !== 'stance' && this.mode !== 'cite'; }
   get vulnerable() { return this.invuln <= 0 && !['tossed', 'down', 'getup'].includes(this.mode); }
+  get canMove() { return this.mode === 'stance' || this.mode === 'cite'; }
 
   pass(side) {
     if (this.mode !== 'stance' && this.mode !== 'cite') return false;
-    this.mode = 'pass'; this.t = 0; this.side = side; return true;
+    this.mode = 'pass'; this.t = 0; this.side = side; this.passU = 0; this.phase = 'sweep';
+    this.baseYaw = this.yaw; this.passDrive = null;
+    this.vel.set(0, 0, 0);
+    return true;
   }
   cite() { if (this.mode === 'stance') { this.mode = 'cite'; this.t = 0; } }
-  desplante() { if (this.mode === 'stance' || this.mode === 'cite') { this.mode = 'desplante'; this.t = 0; return true; } return false; }
+  desplante() { if (this.canMove) { this.mode = 'desplante'; this.t = 0; this.vel.set(0, 0, 0); return true; } return false; }
   dodge(dirWorld) {
     if (!this.vulnerable || this.mode === 'dodge' || this.mode === 'pass') return false;
-    this.mode = 'dodge'; this.t = 0; this.invuln = 0.55;
-    this.dodgeV = dirWorld.clone().setY(0).normalize().multiplyScalar(6.5);
-    if (this.act.jump) { this.act.jump.reset().setEffectiveTimeScale(1.6).setEffectiveWeight(1).play(); }
+    this.mode = 'dodge'; this.t = 0; this.invuln = 0.6;
+    this.vel.copy(dirWorld).setY(0).normalize().multiplyScalar(7);
     return true;
   }
   gore(awayDir) {
     this.mode = 'tossed'; this.t = 0;
-    this.toss.v.copy(awayDir).setY(0).normalize().multiplyScalar(3.2).setY(6.2);
-    this.toss.spin = (Math.random() < 0.5 ? -1 : 1) * 7.5; this.toss.ang = 0;
+    const a = awayDir.clone().setY(0).normalize();
+    this.yaw = Math.atan2(-a.x, -a.z); // il fait face au taureau et part en arrière
+    this.toss.v.copy(a).multiplyScalar(3.4).setY(5.6);
+    this.toss.ang = 0;
+    this.vel.set(0, 0, 0);
   }
-  triumph() { this.mode = 'triumph'; this.t = 0; }
+  triumph() { this.mode = 'triumph'; this.t = 0; this.vel.set(0, 0, 0); }
   reset(p, yaw) {
     this.pos.copy(p); this.yaw = yaw; this.mode = 'stance'; this.t = 0; this.vel.set(0, 0, 0);
-    this.root.rotation.set(0, yaw, 0); this.invuln = 0;
-    for (const k of ['jump', 'death']) this.act[k]?.stop();
+    this.invuln = 0; this.legYaw = 0; this.twist = 0; this.pose = { ...STANCE };
+    this.pivot.rotation.set(0, 0, 0); this.pivot.position.y = 1;
   }
+  push(dx, dz) { this.pos.x += dx; this.pos.z += dz; }
 
-  // cible des mains en repère local (avant = +Z, gauche = +X)
-  handTargets(outL, outR) {
-    const t = this.t;
-    let spread = 0.5, y = 1.06, fwd = 0.44, theta = 0, lift = 0, yR = 0, yL = 0;
+  // pose cible selon le mode (mains, torsion du buste, inclinaison)
+  targetPose() {
+    const t = this.t, P = { ...STANCE };
     switch (this.mode) {
       case 'cite': {
         const k = Math.sin(Math.min(1, t / 0.45) * Math.PI);
-        theta = Math.sin(t * 22) * 0.08 * k; fwd += 0.12 * k; break;
+        P.rot = Math.sin(t * 20) * 0.1 * k; P.fwd += 0.14 * k; P.lean = 0.08 * k; break;
       }
       case 'pass': {
-        const D = 0.9, R = 0.55;
-        if (t < D) {
-          const u = ease(t / D);
-          theta = this.side * u * 1.95;
-          fwd += 0.22 * Math.sin(Math.PI * Math.min(1, u * 1.2));
-          lift = -0.1 * Math.sin(Math.PI * u);
-          // la main qui mène monte, l'autre descend : la cape tourne comme une vague
-          yL = this.side * 0.12 * Math.sin(Math.PI * u); yR = -yL;
+        const s = this.side;
+        if (this.phase === 'sweep') {
+          const u = this.passU, e = ease(u), arc = Math.sin(Math.PI * u);
+          P.twist = s * 0.45 * e;
+          P.rot = s * (-0.3 + 1.05 * e);
+          P.y = 1.06 - 0.2 * arc; P.fwd = 0.44 + 0.22 * arc; P.spread = 0.5 + 0.06 * arc;
+          P.lead = s * 0.1 * e; P.lean = 0.32 * arc;
         } else {
-          const u = ease(Math.min(1, (t - D) / R));
-          theta = this.side * 1.95 * (1 - u);
-          lift = 0.08 * Math.sin(Math.PI * u);
+          const r = ease(Math.min(1, t / 0.6)), F = this.remateFrom;
+          for (const k in P) P[k] = lerp(F[k], STANCE[k], r);
+          P.y += 0.12 * Math.sin(Math.PI * r); // petit envol de la cape
         }
         break;
       }
       case 'desplante': case 'triumph': {
-        const u = ease(Math.min(1, t / 0.5));
-        spread = 0.5 + 0.3 * u; y = 1.06 + 0.62 * u; fwd = 0.44 - 0.3 * u; break;
+        const u = ease(Math.min(1, t / 0.45));
+        const pump = this.mode === 'triumph' ? Math.sin(t * 3) * 0.05 : 0;
+        P.spread = lerp(0.5, 0.82, u); P.y = lerp(1.06, 1.66, u) + pump; P.fwd = lerp(0.44, 0.16, u); P.lean = -0.14 * u; break;
       }
+      case 'dodge': P.spread = 0.42; P.y = 1.12; P.fwd = 0.3; P.lean = -0.1; break;
     }
-    outL.set(spread, y + lift + yL, fwd);
-    outR.set(-spread, y + lift + yR, fwd);
-    if (theta) { outL.applyAxisAngle(UP, theta); outR.applyAxisAngle(UP, theta); }
-    this.twist = theta * 0.4;
+    return P;
   }
 
-  update(dt, move, faceTarget) {
+  update(dt, move, faceTarget, opts = {}) {
     this.t += dt;
     this.invuln = Math.max(0, this.invuln - dt);
     const m = this.mode;
-    // ---- déplacement
-    let speed = 0;
-    if (m === 'stance' || m === 'cite') {
-      const target = move.clone().multiplyScalar(2.3);
-      this.vel.lerp(target, Math.min(1, dt * 8));
-      this.pos.addScaledVector(this.vel, dt);
-      speed = this.vel.length();
-    } else if (m === 'dodge') {
-      const k = Math.max(0, 1 - this.t / 0.42);
-      this.pos.addScaledVector(this.dodgeV, dt * k * 1.6);
-      if (this.t > 0.55) { this.mode = 'stance'; this.act.jump?.fadeOut(0.2); }
-    } else this.vel.multiplyScalar(0.8);
-    if (m === 'pass' && this.t > 1.45) this.mode = 'stance';
+
+    // ---- passe : progression pilotée par la position du taureau (« temple »)
+    if (m === 'pass') {
+      if (this.phase === 'sweep') {
+        const drive = this.passDrive != null ? this.passDrive : this.t / 0.8;
+        this.passU = clamp(Math.max(this.passU, drive, this.t / 1.7), 0, 1);
+        this.yaw = this.baseYaw + this.side * 0.5 * ease(this.passU);
+        if (this.passU >= 1) { this.phase = 'remate'; this.t = 0; this.remateFrom = { ...this.pose }; }
+      } else if (this.t > 0.6) { this.mode = 'stance'; this.t = 0; }
+    }
     if (m === 'cite' && this.t > 0.45) this.mode = 'stance';
-    if (m === 'desplante' && this.t > 1.7) this.mode = 'stance';
+    if (m === 'desplante' && this.t > 1.6) this.mode = 'stance';
 
-    // ---- orientation : toujours face au taureau (ou à la cible donnée)
-    if (faceTarget && !['tossed', 'down', 'getup', 'pass'].includes(m)) {
-      const want = Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) + (m === 'desplante' ? Math.PI : 0);
-      let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * (m === 'desplante' ? 5 : 6));
+    // ---- déplacement
+    if (this.canMove) {
+      const lf = this.localDir(move);
+      const forwardish = lf.f > 0.5;
+      const max = this.sprint && forwardish ? 4.3 : 2.1;
+      this.vel.lerp(V().copy(move).multiplyScalar(max), Math.min(1, dt * 7));
+    } else if (m === 'dodge') {
+      this.vel.multiplyScalar(Math.pow(0.02, dt));
+      if (this.t > 0.5) { this.mode = 'stance'; this.t = 0; }
+    } else this.vel.multiplyScalar(Math.pow(0.001, dt));
+    if (m !== 'tossed') this.pos.addScaledVector(this.vel, dt);
+
+    // ---- orientation des pieds : vers le taureau, vitesse de rotation limitée
+    this.turnRate = 0;
+    if (faceTarget && !opts.lockFacing && (this.canMove || m === 'desplante' || m === 'dodge')) {
+      const want = Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z);
+      const d = wrap(want - this.yaw);
+      const step = clamp(d * Math.min(1, dt * 4), -2.6 * dt, 2.6 * dt);
+      this.yaw = wrap(this.yaw + step);
+      this.turnRate = step / Math.max(dt, 1e-4);
     }
 
-    // ---- cogida : vol, chute, relevé
+    // ---- cogida : envol, chute sur le dos, relevé
+    let lying = false;
     if (m === 'tossed') {
-      this.toss.v.y -= 16 * dt;
+      this.toss.v.y -= 15 * dt;
       this.pos.addScaledVector(this.toss.v, dt);
-      this.toss.ang += this.toss.spin * dt;
-      if (this.pos.y <= 0 && this.t > 0.2) {
-        this.pos.y = 0; this.mode = 'down'; this.t = 0; this.toss.ang = 0;
-        const d = this.act.death;
-        if (d) { d.reset().setEffectiveWeight(1).setEffectiveTimeScale(1.6).play(); d.time = d.getClip().duration * 0.55; }
-      }
+      this.toss.ang = Math.max(-1.5, this.toss.ang - dt * 2.6);
+      this.pivot.rotation.x = this.toss.ang;
+      if (this.pos.y <= 0 && this.t > 0.2) { this.pos.y = 0; this.mode = 'down'; this.t = 0; }
+      lying = true;
     } else if (m === 'down') {
-      if (this.t > 1.5) { this.mode = 'getup'; this.t = 0; this.act.death?.fadeOut(0.7); }
+      const k = ease(Math.min(1, this.t / 0.18));
+      this.pivot.rotation.x = lerp(this.toss.ang, -1.52, k);
+      this.pivot.position.y = lerp(1, 0.17, k);
+      if (this.t > 1.4) { this.mode = 'getup'; this.t = 0; }
+      lying = true;
     } else if (m === 'getup') {
-      if (this.t > 0.75) { this.mode = 'stance'; this.t = 0; this.invuln = 1.2; }
+      const k = ease(Math.min(1, this.t / 0.85));
+      this.pivot.rotation.x = lerp(-1.52, 0, k);
+      this.pivot.position.y = lerp(0.17, 1, Math.min(1, k * 1.3));
+      if (this.t > 0.85) { this.mode = 'stance'; this.t = 0; this.invuln = 1.2; this.pivot.rotation.x = 0; this.pivot.position.y = 1; }
+      lying = this.t < 0.4;
     }
 
-    // ---- mélange des animations de jambes
-    const wk = THREE.MathUtils.clamp(speed / 1.6, 0, 1), rn = THREE.MathUtils.clamp((speed - 2.6) / 1.5, 0, 1);
-    const lying = m === 'down' || m === 'tossed';
-    const targ = lying ? { idle: 0, walk: 0, run: 0 } : { idle: 1 - wk, walk: wk * (1 - rn), run: rn };
+    // ---- locomotion : jambes orientées vers le déplacement, marche arrière jouée à l'envers
+    const speed = Math.hypot(this.vel.x, this.vel.z);
+    const lf = this.localDir(this.vel);
+    let legT = 0, dir = 1, stepping = 0;
+    if (speed > 0.15) {
+      const phi = Math.atan2(lf.l, lf.f);
+      if (Math.abs(phi) > 1.95) { dir = -1; legT = clamp(wrap(phi - Math.PI), -0.9, 0.9); }
+      else legT = clamp(phi, -1.25, 1.25);
+    } else if (Math.abs(this.turnRate) > 0.6) stepping = Math.min(1, Math.abs(this.turnRate) / 2);
+    if (lying || m === 'pass') { legT = 0; }
+    this.legYaw += (legT - this.legYaw) * Math.min(1, dt * 9);
+    const eff = Math.max(speed, stepping * 1.0);
+    const wk = clamp(eff / 1.2, 0, 1), rn = clamp((speed - 2.8) / 1.2, 0, 1);
+    const targ = lying ? { idle: 1, walk: 0, run: 0 } : { idle: 1 - wk, walk: wk * (1 - rn), run: wk * rn };
     for (const k of ['idle', 'walk', 'run']) {
-      this.w[k] += (targ[k] - this.w[k]) * Math.min(1, dt * 8);
+      this.w[k] += (targ[k] - this.w[k]) * Math.min(1, dt * 9);
       this.act[k]?.setEffectiveWeight(this.w[k]);
     }
-    if (this.act.walk) this.act.walk.timeScale = Math.max(0.6, speed / 1.5);
+    if (this.act.walk) this.act.walk.timeScale = dir * clamp(eff / 1.35, 0.55, 1.7);
+    if (this.act.run) this.act.run.timeScale = clamp(speed / 4, 0.8, 1.4);
+    for (const [o, q, p] of this.rest) { o.quaternion.copy(q); o.position.copy(p); }
     this.mixer.update(dt);
 
     // ---- transforme racine
     this.root.rotation.set(0, this.yaw, 0);
-    if (m === 'tossed') this.root.rotateX(this.toss.ang);
     this.root.updateMatrixWorld(true);
 
-    // ---- bras : IK vers les mains de la cape
+    // ---- pose (lissée) : torsion du buste, inclinaison, regard
+    const tp = this.targetPose();
+    const kk = m === 'pass' && this.phase === 'sweep' ? 1 : Math.min(1, dt * 12);
+    for (const k in tp) this.pose[k] += (tp[k] - this.pose[k]) * kk;
+    const P = this.pose;
+    const left = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const holdArms = !lying && m !== 'getup';
-    this.arms += ((holdArms ? 1 : 0) - this.arms) * Math.min(1, dt * 6);
-    const lL = V(), lR = V();
-    this.handTargets(lL, lR);
-    if (this.b.torso && holdArms) {
-      this.b.torso.rotateY(this.twist * (this.flipLR ? -1 : 1));
-      this.b.torso.updateMatrixWorld(true);
+    if (!lying) {
+      // jambes vers le déplacement, buste qui reste face au taureau
+      rotWorld(this.b.hips, UP, this.legYaw);
+      rotWorld(this.b.spine, UP, -this.legYaw);
+      // le buste anticipe la rotation des pieds vers le taureau
+      let aim = 0;
+      if (faceTarget && this.canMove) aim = clamp(wrap(Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) - this.yaw), -0.5, 0.5) * 0.7;
+      this.twist += (aim - this.twist) * Math.min(1, dt * 8);
+      rotWorld(this.b.torso || this.b.spine, UP, P.twist + this.twist);
+      rotWorld(this.b.spine || this.b.torso, left, P.lean);
+      // la tête suit le taureau
+      let hy = 0;
+      if (faceTarget && m !== 'desplante' && m !== 'triumph') hy = clamp(wrap(Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) - this.yaw - P.twist - this.twist), -0.8, 0.8) * 0.8;
+      this.headYaw += (hy - this.headYaw) * Math.min(1, dt * 6);
+      rotWorld(this.b.head, UP, this.headYaw);
+      if (m === 'desplante' || m === 'triumph') rotWorld(this.b.head, left, -0.25 * ease(Math.min(1, this.t / 0.5)));
     }
-    const wL = this.root.localToWorld(lL.clone()), wR = this.root.localToWorld(lR.clone());
+
+    // ---- bras : IK vers les mains de la cape
+    this.arms += ((holdArms ? 1 : 0) - this.arms) * Math.min(1, dt * 6);
     if (this.arms > 0.5) {
+      const rot = P.rot + P.twist + this.twist;
+      const lL = V(P.spread, P.y + P.lead, P.fwd).applyAxisAngle(UP, rot);
+      const lR = V(-P.spread, P.y - P.lead, P.fwd).applyAxisAngle(UP, rot);
+      const wL = this.root.localToWorld(lL), wR = this.root.localToWorld(lR);
       const back = V(0, 0, -1).applyAxisAngle(UP, this.yaw);
       const sh = this.b.uaL.getWorldPosition(V());
-      twoBoneIK(this.b.uaL, this.b.laL, this.b.hL, wL, sh.clone().add(V(0, -1, 0)).addScaledVector(back, 0.7).add(V(0.4, 0, 0).applyAxisAngle(UP, this.yaw)));
+      twoBoneIK(this.b.uaL, this.b.laL, this.b.hL, wL, sh.clone().add(V(0, -1, 0)).addScaledVector(back, 0.7).addScaledVector(left, 0.5));
       const sr = this.b.uaR.getWorldPosition(V());
-      twoBoneIK(this.b.uaR, this.b.laR, this.b.hR, wR, sr.clone().add(V(0, -1, 0)).addScaledVector(back, 0.7).add(V(-0.4, 0, 0).applyAxisAngle(UP, this.yaw)));
+      twoBoneIK(this.b.uaR, this.b.laR, this.b.hR, wR, sr.clone().add(V(0, -1, 0)).addScaledVector(back, 0.7).addScaledVector(left, -0.5));
     }
-    // positions réelles des mains → points d'accroche de la cape
     this.b.hL.getWorldPosition(this.handL);
     this.b.hR.getWorldPosition(this.handR);
   }
 
-  capsule() {
+  localDir(v) {
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const l = Math.hypot(v.x, v.z) || 1;
+    return { f: (v.x * fx + v.z * fz) / l, l: (v.x * fz - v.z * fx) / l };
+  }
+
+  capsules() {
     const p = this.pos;
-    return { a: V().set(p.x, p.y + 0.25, p.z), b: V().set(p.x, p.y + 1.45, p.z), r: 0.2 };
+    if (this.mode === 'down' || this.mode === 'tossed') return [];
+    return [{ a: V(p.x, p.y + 0.2, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.21 }];
   }
 }

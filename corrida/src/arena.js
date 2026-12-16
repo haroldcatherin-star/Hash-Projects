@@ -82,10 +82,12 @@ export function buildArena(scene, renderer, loader, quality) {
   estribo.position.y = 0.4; g.add(estribo);
 
   // Burladeros (refuges)
+  const burladeros = [];
   for (const a of [Math.PI * 0.5, Math.PI, Math.PI * 1.5, Math.PI * 0.25, Math.PI * 1.25]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.55, 0.14), pbr(loader, 'weathered_planks', [1.5, 1], { color: 0xa01c1c, roughness: 0.75 }));
     b.position.set(Math.cos(a) * (R - 0.8), 0.78, Math.sin(a) * (R - 0.8));
     b.lookAt(0, 0.78, 0); b.castShadow = b.receiveShadow = true; g.add(b);
+    burladeros.push({ x: b.position.x, z: b.position.z, tx: -Math.sin(a), tz: Math.cos(a) });
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 0.18), cap.material);
     t.position.copy(b.position); t.position.y = 1.58; t.quaternion.copy(b.quaternion); g.add(t);
   }
@@ -190,7 +192,7 @@ export function buildArena(scene, renderer, loader, quality) {
   outside.rotation.x = -Math.PI / 2; outside.position.y = -0.05; g.add(outside);
 
   return {
-    group: g, sun, sunDir, doors,
+    group: g, sun, sunDir, doors, burladeros,
     update(t) { flagU.uTime.value = t; },
     setToril(open) { for (const d of doors) d.target = open ? d.s * 1.9 : 0; },
     animateToril(dt) { for (const d of doors) { const tg = d.target || 0; d.pivot.rotation.y += (tg - d.pivot.rotation.y) * Math.min(1, dt * 4); } },

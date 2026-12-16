@@ -28,7 +28,7 @@ import { Audio } from './audio.js';
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
   camera.position.set(30, 12, 0);
-  const { composer, grade } = makeComposer(renderer, scene, camera, quality);
+  const { composer, grade, bokeh } = makeComposer(renderer, scene, camera, quality);
 
   const manager = new THREE.LoadingManager();
   manager.onProgress = (url, done, total) => {
@@ -52,19 +52,21 @@ import { Audio } from './audio.js';
   const later = (s, fn) => timers.push({ t: s, fn });
 
   // ---------- caméra
-  const cam = { mode: 'orbit', pos: V(30, 12, 0), look: V(0, 2, 0), yaw: 0, fov: 50, t: 0, from: null, cine: 0, cineSide: V() };
+  const cam = { mode: 'orbit', pos: V(30, 12, 0), look: V(0, 2, 0), yaw: 0, yawV: 0, fov: 50, t: 0, from: null, cine: 0, cineSide: V(), shot: 0, shotT: 0, fwd: V() };
   function gameCamTarget(outPos, outLook, dt) {
     const T = torero.pos;
     const B = bull.root.visible ? bull.pos : V(0, 0, 0);
     const dx = T.x - B.x, dz = T.z - B.z;
-    const head = bull.head(V());
-    const D = Math.hypot(T.x - head.x, T.z - head.z);
-    const freeze = bull.root.visible && ((bull.state === 'charge' && D < 7) || (bull.state === 'runout' && bull.t < 1.2));
-    if (Math.hypot(dx, dz) > 1.5 && !freeze) {
+    const dist0 = Math.hypot(dx, dz);
+    const freeze = bull.root.visible && ((bull.state === 'charge' && dist0 < 8) || (bull.state === 'runout' && bull.t < 1.4) || dist0 < 3);
+    if (dist0 > 1.5 && !freeze) {
+      // la caméra ne tourne que si le taureau sort d'un cône de ±25° autour de l'axe de visée
       const want = Math.atan2(dx, dz);
-      let d = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
-      cam.yaw += THREE.MathUtils.clamp(d * Math.min(1, dt * 2.2), -1.6 * dt, 1.6 * dt);
-    }
+      const d = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
+      const dz0 = 0.42, ex = Math.abs(d) > dz0 ? d - Math.sign(d) * dz0 : 0;
+      cam.yawV += (THREE.MathUtils.clamp(ex * 2.4, -1.7, 1.7) - cam.yawV) * Math.min(1, dt * 4);
+    } else cam.yawV *= Math.max(0, 1 - dt * 5);
+    cam.yaw += cam.yawV * dt;
     const bx = Math.sin(cam.yaw), bz = Math.cos(cam.yaw);
     const rx = bz, rz = -bx;
     const pt = camera.aspect < 0.9, dist = pt ? 6.4 : 4.4;
@@ -97,13 +99,31 @@ import { Audio } from './audio.js';
       const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
       if (bull.state === 'charge') fov = 50 - THREE.MathUtils.clamp((10 - D) / 10, 0, 1) * 6;
     } else if (cam.mode === 'cine') {
-      cam.cine -= dt;
-      const T = torero.pos, S = cam.cineSide;
-      _p.set(T.x - S.x * 4.3 + bull.fwd.x * 1.6, 0.85, T.z - S.z * 4.3 + bull.fwd.z * 1.6);
-      _l.set(T.x + S.x * 0.8, 1.05, T.z + S.z * 0.8);
-      cam.pos.lerp(_p, 1 - Math.exp(-dt * 12)); cam.look.lerp(_l, 1 - Math.exp(-dt * 12));
-      fov = 40;
+      cam.cine -= dt; cam.shotT += dt;
+      const T = torero.pos, S = cam.cineSide, F = cam.fwd, k = cam.shotT;
+      if (cam.shot === 0) { // plan rasant de côté, léger travelling
+        _p.set(T.x - S.x * 4.2 + F.x * (1.8 - k * 0.6), 0.75, T.z - S.z * 4.2 + F.z * (1.8 - k * 0.6));
+        _l.set(T.x + S.x * 0.7, 1.05, T.z + S.z * 0.7); fov = 38;
+      } else if (cam.shot === 1) { // face au taureau, il arrive sur nous
+        _p.set(T.x + F.x * 5.2 - S.x * 1.4, 0.55, T.z + F.z * 5.2 - S.z * 1.4);
+        _l.set(T.x + S.x * 0.5 - F.x * 1.5, 1.15, T.z + S.z * 0.5 - F.z * 1.5); fov = 34;
+      } else { // plongée qui tourne autour de la passe
+        const a = Math.atan2(-F.x, -F.z) + k * 0.5;
+        _p.set(T.x + Math.sin(a) * 3.6, 5.2, T.z + Math.cos(a) * 3.6);
+        _l.set(T.x + S.x * 0.6, 0.4, T.z + S.z * 0.6); fov = 46;
+      }
+      if (cam.shotT < dt * 1.5) { cam.pos.copy(_p); cam.look.copy(_l); cam.fov = fov; } // coupe franche
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 10)); cam.look.lerp(_l, 1 - Math.exp(-dt * 10));
       if (cam.cine <= 0) cam.mode = 'game';
+    } else if (cam.mode === 'entrance') {
+      cam.t += dt;
+      const P = arena.torilPos, n = V(-P.x, 0, -P.z).normalize(), sd = V(-n.z, 0, n.x);
+      _p.copy(P).addScaledVector(n, 7).addScaledVector(sd, 3.2).setY(0.9);
+      _l.copy(bull.root.visible ? bull.pos : P).setY(1.1);
+      if (cam.t < dt * 1.5) { cam.pos.copy(_p); cam.look.copy(_l); }
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 3)); cam.look.lerp(_l, 1 - Math.exp(-dt * 6));
+      fov = 40;
+      if (cam.t > 3.0) cam.mode = 'game';
     } else if (cam.mode === 'triumph') {
       cam.t += dt;
       const a = cam.t * 0.32 + cam.yaw, T = torero.pos;
@@ -117,6 +137,13 @@ import { Audio } from './audio.js';
       cam.pos.lerp(_p, 1 - Math.exp(-dt * 1.5)); cam.look.lerp(_l, 1 - Math.exp(-dt * 3));
     }
     if (camera.aspect < 0.9) fov *= 1.25;
+    // ne jamais traverser le taureau
+    if (bull?.root.visible && cam.mode !== 'cine') {
+      const bp = bull.pos, ddx = cam.pos.x - bp.x, ddz = cam.pos.z - bp.z, dd = Math.hypot(ddx, ddz);
+      if (dd < 2.2) cam.pos.y += (2.2 - dd) * 0.6 * Math.min(1, dt * 10);
+    }
+    bokeh.enabled = quality.high && cam.mode === 'cine';
+    if (bokeh.enabled) bokeh.uniforms.focus.value = cam.pos.distanceTo(torero.pos);
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
     camera.fov = cam.fov; camera.updateProjectionMatrix();
     camera.position.copy(cam.pos);
@@ -166,10 +193,12 @@ import { Audio } from './audio.js';
     bull.prep = Math.max(0.9, 2.3 - (r - 1) * 0.35);
   }
   function leftOf(yaw) { return V(Math.cos(yaw), 0, -Math.sin(yaw)); }
+  const WIN = [0.85, 0.48, 0.27]; // fenêtres (s avant l'impact) : Bien, Superbe, ¡Olé!
 
   function doPass(side) {
     if (G.state !== 'play' || !torero) return;
     const charging = bull.state === 'charge' && !bull.lured;
+    if (charging && !torero.canMove) { G.buffer = { side, t: 0.22 }; return; }
     if (!charging) {
       if (torero.mode === 'stance') {
         torero.cite(); audio.whoosh(0.4);
@@ -181,8 +210,10 @@ import { Audio } from './audio.js';
     audio.whoosh(1);
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
-    if (D > 7.5) { G.pending = 0; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
-    G.pending = D <= 2.9 ? 3 : D <= 4.6 ? 2 : 1;
+    const tti = (D - 0.85) / Math.max(bull.speed, 4);
+    if (tti > WIN[0]) { G.pending = 0; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
+    G.pending = tti <= WIN[2] ? 3 : tti <= WIN[1] ? 2 : 1;
+    G.passA0 = Math.max(0.5, V().subVectors(torero.pos, head).dot(bull.fwd));
     bull.lure(leftOf(torero.yaw).multiplyScalar(side));
   }
   function doDodge() {
@@ -211,7 +242,7 @@ import { Audio } from './audio.js';
     onPaw(p) { dust.emit(p, 8, 0.25, 0.7, 0.8); if (Math.random() < 0.5) audio.snort(); },
     onCharge() {
       G.charges++; audio.snort();
-      if (G.round === 1 && G.charges < 4) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ au dernier moment' : 'Il charge ! J / L (ou clic) au dernier moment');
+      if (G.round === 1 && G.charges < 4) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ quand il entre dans le cercle doré' : 'Il charge ! J / L (ou clic) quand il entre dans le cercle doré');
       else hint('');
     },
     onHoof(p, sp) {
@@ -222,7 +253,8 @@ import { Audio } from './audio.js';
     onNear() {
       if (G.pending === 3 && !reduced) {
         slowmo(0.28, 1.15);
-        cam.mode = 'cine'; cam.cine = 1.25; cam.cineSide.copy(bull.lureSide);
+        cam.mode = 'cine'; cam.cine = 1.25; cam.cineSide.copy(bull.lureSide); cam.fwd.copy(bull.fwd);
+        cam.shotT = 0; cam.shot = (cam.shot + 1 + Math.floor(Math.random() * 2)) % 3;
         bars(true); later(1.0, () => { if (G.state === 'play') bars(false); });
       }
     },
@@ -298,6 +330,7 @@ import { Audio } from './audio.js';
       const aim = V().copy(torero.pos).add(V(2.5, 0, 5));
       bull.enter(arena.torilPos.clone(), aim);
       audio.cheer(0.7, 2);
+      if (!reduced && cam.mode !== 'toGame') { cam.mode = 'entrance'; cam.t = 0; bars(true); later(2.9, () => bars(false)); }
     });
     later(4.5, () => arena.setToril(false));
   }
@@ -312,7 +345,8 @@ import { Audio } from './audio.js';
     cape.pinWeight = 1;
     torero.update(0, V(), null);
     cape.reset(torero.handL, torero.handR);
-    cam.mode = 'toGame'; cam.t = 0; cam.from = { p: cam.pos.clone(), l: cam.look.clone() };
+    cam.mode = 'toGame'; cam.t = 0; cam.yawV = 0; cam.from = { p: cam.pos.clone(), l: cam.look.clone() };
+    G.buffer = null;
     cam.yaw = Math.atan2(torero.pos.x - arena.torilPos.x, torero.pos.z - arena.torilPos.z);
     ['title', 'over', 'help', 'credits', 'pause'].forEach(id => show(id, false));
     show('hud', true); show('pauseBtn', true); show('touch', coarse);
@@ -361,6 +395,7 @@ import { Audio } from './audio.js';
     if (e.code === 'Enter' && G.state === 'title' && $('help').hidden && $('credits').hidden) startGame();
   });
   addEventListener('keyup', e => keys.delete(e.code));
+  const sprinting = () => keys.has('ShiftLeft') || keys.has('ShiftRight');
   addEventListener('blur', () => { keys.clear(); if (G.state === 'play') pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') pause(true); });
   $('c').addEventListener('pointerdown', e => {
@@ -423,6 +458,57 @@ import { Audio } from './audio.js';
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   });
 
+  // ---------- collisions : barrière, burladeros, corps du taureau
+  function collide() {
+    const T = torero.pos;
+    if (torero.mode === 'tossed') return;
+    let r = Math.hypot(T.x, T.z);
+    if (r > R - 0.9) { T.x *= (R - 0.9) / r; T.z *= (R - 0.9) / r; }
+    for (const b of arena.burladeros) {
+      const px = T.x - b.x, pz = T.z - b.z;
+      const s = THREE.MathUtils.clamp(px * b.tx + pz * b.tz, -1, 1);
+      const qx = px - b.tx * s, qz = pz - b.tz * s, d = Math.hypot(qx, qz);
+      if (d < 0.45 && d > 1e-4) torero.push(qx / d * (0.45 - d), qz / d * (0.45 - d));
+    }
+    if (!bull.root.visible) return;
+    // segment du corps du taureau (croupe → tête)
+    const f = bull.fwd, L = bull.len;
+    const ax = bull.pos.x - f.x * L * 0.4, az = bull.pos.z - f.z * L * 0.4;
+    const bx = f.x * L * 0.85, bz = f.z * L * 0.85;
+    const px = T.x - ax, pz = T.z - az;
+    const s = THREE.MathUtils.clamp((px * bx + pz * bz) / (bx * bx + bz * bz), 0, 1);
+    const qx = px - bx * s, qz = pz - bz * s, d = Math.hypot(qx, qz) || 1e-4;
+    const minD = 0.78;
+    if (d < minD) {
+      if (bull.state === 'charge' && bull.lured) {
+        // pendant une passe réussie, c'est le taureau qui s'écarte (le torero reste planté)
+        bull.pos.x -= qx / d * (minD - d); bull.pos.z -= qz / d * (minD - d);
+      } else torero.push(qx / d * (minD - d), qz / d * (minD - d));
+    }
+  }
+
+  // cercles de timing sur le sable : blanc = Superbe, doré = ¡Olé!
+  const ringMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+  const rings = [ringMat(0xffffff), ringMat(0xffc23a)].map(m => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 96), m);
+    r.rotation.x = -Math.PI / 2; r.position.y = 0.03; scene.add(r); return r;
+  });
+  let ringA = 0;
+  function updateRings(dt) {
+    const on = G.state === 'play' && bull.state === 'charge' && !bull.lured && torero.canMove && cam.mode === 'game';
+    ringA += ((on ? 1 : 0) - ringA) * Math.min(1, dt * (on ? 6 : 10));
+    const v = Math.max(bull.speed, 4), head = bull.head(V());
+    const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
+    [WIN[1], WIN[2]].forEach((w, i) => {
+      const rad = 0.85 + v * w, ring = rings[i];
+      ring.position.set(torero.pos.x, 0.03, torero.pos.z);
+      ring.scale.setScalar(rad);
+      const inside = D <= rad;
+      ring.material.opacity = ringA * (inside ? (i ? 0.95 : 0.5) : (i ? 0.35 : 0.18)) * (inside && i ? 0.75 + 0.25 * Math.sin(time * 40) : 1);
+      ring.visible = ringA > 0.01;
+    });
+  }
+
   // ---------- boucle
   const clock = new THREE.Clock();
   let time = 0, perfT = 0, perfN = 0;
@@ -451,14 +537,25 @@ import { Audio } from './audio.js';
     if (torero) {
       const mv = G.state === 'play' ? readMove() : V();
       const face = bull.root.visible ? bull.pos : (G.state === 'play' ? arena.torilPos : null);
-      torero.update(dt, mv, face);
-      // rester dans le ruedo
-      const r = Math.hypot(torero.pos.x, torero.pos.z);
-      if (r > R - 1) { torero.pos.x *= (R - 1) / r; torero.pos.z *= (R - 1) / r; }
+      const bd = bull.root.visible ? Math.hypot(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z) : 99;
+      const lockFacing = bull.root.visible && (bd < 3 || (bull.state === 'runout' && bull.t < 0.9) || (bull.state === 'charge' && bull.lured));
+      // la passe suit la course du taureau : la cape reste devant les cornes
+      if (torero.mode === 'pass' && torero.phase === 'sweep') {
+        if (bull.state === 'charge' && bull.lured) {
+          const a = V().subVectors(torero.pos, bull.head(V())).dot(bull.fwd);
+          torero.passDrive = THREE.MathUtils.clamp((G.passA0 - a) / (G.passA0 + 1.7), 0, 1);
+        } else if (bull.state === 'runout') torero.passDrive = Math.min(1, torero.passU + dt * 2.2);
+        else torero.passDrive = null;
+      }
+      torero.sprint = sprinting();
+      torero.update(dt, mv, face, { lockFacing });
+      if (G.buffer) { G.buffer.t -= rdt; if (torero.canMove) { const b = G.buffer; G.buffer = null; doPass(b.side); } else if (G.buffer.t <= 0) G.buffer = null; }
       bull.update(dt, ctx);
+      collide();
       const down = ['tossed', 'down'].includes(torero.mode);
       cape.pinWeight = down ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
-      cape.capsules = [torero.capsule(), ...(bull.root.visible ? bull.capsules() : [])];
+      cape.capsules = [...torero.capsules(), ...(bull.root.visible ? bull.capsules() : [])];
+      updateRings(dt);
       cape.update(dt, torero.handL, torero.handR, time);
       crowd.update(time, dt);
       audio.crowdLevel(Math.min(1, G.ovation / 100));

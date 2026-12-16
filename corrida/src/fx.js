@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 
 function softSprite() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -88,7 +89,7 @@ export class Petals {
     this.mesh.frustumCulled = false; this.mesh.visible = false;
     scene.add(this.mesh);
     this.s = Array.from({ length: n }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), on: false }));
-    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1);
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.zero = new THREE.Vector3();
     const c = new THREE.Color();
     for (let i = 0; i < n; i++) this.mesh.setColorAt(i, c.setHSL(Math.random() < 0.8 ? 0.98 : 0.1, 0.85, Math.random() < 0.8 ? 0.4 : 0.85));
   }
@@ -116,7 +117,7 @@ export class Petals {
           s.r.x += s.w.x * dt; s.r.y += s.w.y * dt; s.r.z += s.w.z * dt;
         } else { s.p.y = 0.02; s.r.x = -Math.PI / 2; }
       }
-      this.m4.compose(s.p, this.q.setFromEuler(s.r), s.on ? this.one : new THREE.Vector3(0, 0, 0));
+      this.m4.compose(s.p, this.q.setFromEuler(s.r), s.on ? this.one : this.zero);
       this.mesh.setMatrixAt(i, this.m4);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -150,10 +151,14 @@ export function makeComposer(renderer, scene, camera, quality) {
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.high ? 4 : 2 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
+  // profondeur de champ, activée seulement pendant les plans cinéma (ordinateur)
+  const bokeh = new BokehPass(scene, camera, { focus: 5, aperture: 0.00035, maxblur: 0.009 });
+  bokeh.enabled = false;
+  composer.addPass(bokeh);
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.5, 1.05);
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   composer.addPass(new OutputPass());
-  return { composer, bloom, grade };
+  return { composer, bloom, grade, bokeh };
 }

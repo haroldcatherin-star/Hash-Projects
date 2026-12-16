@@ -30,10 +30,13 @@ export class Cape {
         const d = Math.hypot(this.dx, this.dy);
         c.push(id(x, y), id(x + 1, y + 1), d, 0.6, id(x + 1, y), id(x, y + 1), d, 0.6);
       }
-      if (x < cols - 2) c.push(id(x, y), id(x + 2, y), this.dx * 2, 0.25);
-      if (y < rows - 2) c.push(id(x, y), id(x, y + 2), this.dy * 2, 0.25);
+      if (x < cols - 2) c.push(id(x, y), id(x + 2, y), this.dx * 2, 0.45);
+      if (y < rows - 2) c.push(id(x, y), id(x, y + 2), this.dy * 2, 0.45);
     }
     this.cons = new Float32Array(c);
+    // l'ourlet du bas est plus lourd : la cape tombe et revient comme un vrai capote
+    this.grav = new Float32Array(n);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) this.grav[y * cols + x] = 1 + 0.9 * Math.pow(y / (rows - 1), 3);
 
     for (let x = 0; x < cols; x++) {
       const t = x / (cols - 1);
@@ -110,10 +113,10 @@ export class Cape {
       // force aérodynamique : l'air pousse selon la normale
       const nx = nrm[i], ny = nrm[i + 1], nz = nrm[i + 2];
       const rx = wx - vx / STEP, ry = -vy / STEP, rz = wz - vz / STEP;
-      const f = (nx * rx + ny * ry + nz * rz) * 1.5;
+      const f = (nx * rx + ny * ry + nz * rz) * 1.25;
       prev[i] = pos[i]; prev[i + 1] = pos[i + 1]; prev[i + 2] = pos[i + 2];
       pos[i] += vx + nx * f * h2;
-      pos[i + 1] += vy + (ny * f - 9.8) * h2;
+      pos[i + 1] += vy + (ny * f - 9.8 * this.grav[k]) * h2;
       pos[i + 2] += vz + nz * f * h2;
       sp += vx * vx + vy * vy + vz * vz;
     }
@@ -132,13 +135,13 @@ export class Cape {
     }
     const fixed = w > 0.999;
     // contraintes
-    for (let it = 0; it < 7; it++) {
+    for (let it = 0; it < 9; it++) {
       for (let c = 0; c < cons.length; c += 4) {
         const a = cons[c], b = cons[c + 1], rest = cons[c + 2], st = cons[c + 3];
         const ia = a * 3, ib = b * 3;
         const dx = pos[ib] - pos[ia], dy = pos[ib + 1] - pos[ia + 1], dz = pos[ib + 2] - pos[ia + 2];
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
-        if (st < 0.5 && d < rest) continue; // la flexion n'empêche que l'étirement
+        if (st < 0.5 && d < rest * 0.92) continue; // la flexion limite surtout l'étirement
         const diff = ((d - rest) / d) * st;
         const pa = fixed && pinned[a], pb = fixed && pinned[b];
         if (pa && pb) continue;
