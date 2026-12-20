@@ -306,6 +306,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   const ctx = {
     get torero() { return torero; },
     onPrepare() {
+      // sans cape, le taureau ne laisse pas le temps de souffler
+      if (G.capeLost) { bull.prep = Math.min(bull.prep, 1.1); hint(coarse ? 'Sans cape ! Il va charger : touche Esquive' : 'Sans cape ! Il va charger : ESPACE pour esquiver'); return; }
       const tut = G.round === 1 && G.charges < 3 && (G.mode === 'endless' || G.ci === 0);
       if (tut) hint('Il gratte le sol… attends sa charge');
       else if (!G.hinted && G.info && G.info.temper !== 'noble') {
@@ -317,8 +319,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     onFeint() { audio.snort(); dust.emit(bull.pos, 10, 0.3, 0.8, 0.9); if (!G.feintHint) { G.feintHint = true; hint('Fausse charge ! Attends la vraie'); } },
     onPaw(p) { dust.emit(p, 8, 0.25, 0.7, 0.8); if (Math.random() < 0.5) audio.snort(); },
     onCharge() {
-      G.charges++; audio.snort();
-      if (G.round === 1 && G.charges < 4 && (G.mode === 'endless' || G.ci === 0)) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ quand il entre dans le cercle doré' : 'Il charge ! J / L (ou clic) quand il entre dans le cercle doré');
+      G.charges++; audio.snort(); G.dodgeSlow = false;
+      if (G.capeLost) hint(coarse ? 'Il charge ! Esquive au dernier moment' : 'Il charge ! ESPACE au dernier moment');
+      else if (G.round === 1 && G.charges < 4 && (G.mode === 'endless' || G.ci === 0)) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ quand il entre dans le cercle doré' : 'Il charge ! J / L (ou clic) quand il entre dans le cercle doré');
       else hint('');
     },
     onHoof(p, sp) {
@@ -349,6 +352,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         if (q >= 2) { audio.ole(q === 3 ? 1.2 : 0.8); crowd.cheer(q === 3 ? 1 : 0.6, q === 3 ? 3 : 2); }
         else { audio.cheer(0.5, 1.5); crowd.cheer(0.3, 1.2); }
         checkTriumph();
+      } else if (!lured && G.capeLost) {
+        // esquive sans cape : la foule adore
+        G.ovation += 6; G.score += 150; feedback('¡Quiebro!', '+150 · cours chercher ta cape'); audio.cheer(0.8, 2); crowd.cheer(0.6, 1.6);
       } else if (!lured) {
         G.combo = 0; feedback('Esquivé', 'La foule siffle un peu', true); G.ovation = Math.max(0, G.ovation - 4);
       }
@@ -357,7 +363,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       G.pending = 0;
       // la corne frappe : jet de sang, la poupée physique s'envole
       const w = torero.gore(dir, Math.min(1.5, (0.95 + Math.min(0.25, bull.speed / 40)) * bull.mod.power));
-      G.wound = w; G.bleed = 1; G.pooled = false; G.capeLost = true; G.capeMsg = false;
+      G.wound = w; G.bleed = 1; G.pooled = false; G.capeLost = true; G.capeMsg = false; G.capeGrace = 1.4;
       // caméra de côté qui suit la chute (du côté où elle se trouve déjà)
       const td = torero.tossDir, sdv = V(-td.z, 0, td.x);
       if (sdv.dot(V().subVectors(cam.pos, torero.pos)) < 0) sdv.negate();
@@ -987,14 +993,20 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       collide();
       const down = ['tossed', 'down'].includes(torero.mode) || (torero.mode === 'getup' && torero.t < 0.75);
       // cape perdue pendant la cogida : elle reste au sol jusqu'à ce qu'il marche dessus ;
-      // le taureau attend (il gratte le sol) pendant ce temps
+      // pendant ce temps le taureau charge le torero désarmé, qui doit esquiver
       if (G.capeLost && torero.mode === 'stance') {
         const c = cape.center(_wp), d = Math.hypot(c.x - torero.pos.x, c.z - torero.pos.z);
         if (d < 1.1 || G.state !== 'play') { G.capeLost = false; hint(''); if (G.state === 'play') audio.whoosh(0.3); }
         else {
-          hint('Ramasse ta cape : marche dessus');
+          const charging = bull.state === 'charge' && !bull.lured;
+          hint(charging ? (coarse ? 'Il charge ! touche Esquive au dernier moment' : 'Il charge ! ESPACE au dernier moment') : 'Ramasse ta cape : marche dessus');
           if (!G.capeMsg) { G.capeMsg = true; feedback('Ta cape !', 'Va la ramasser', true); }
-          if (bull.state === 'prepare') bull.t = Math.min(bull.t, 0.3);
+          // un court répit après s'être relevé, puis le taureau charge : il faut esquiver (Espace)
+          if (G.capeGrace > 0) { G.capeGrace -= dt; if (bull.state === 'prepare') bull.t = Math.min(bull.t, 0.3); }
+          if (bull.state === 'charge' && !bull.lured && torero.vulnerable && !G.dodgeSlow && !reduced && G.diff !== 'aficionado') {
+            const h = bull.head(_wp), tti = (Math.hypot(torero.pos.x - h.x, torero.pos.z - h.z) - bull.goreR(torero.pos)) / Math.max(bull.speed, 4);
+            if (tti < 0.4) { G.dodgeSlow = true; slowmo(0.45, 0.45); }
+          }
         }
       }
       cape.pinWeight = down || G.capeLost ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
@@ -1066,7 +1078,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       renderer.compile(scene, camera);
       show('loading', false);
       toTitle();
-      window.__ole = { G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
+      window.__ole = { doDodge, G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
     } catch (err) {
       $('loadTxt').textContent = 'Impossible de charger l’arène. Recharge la page.';
       console.error(err);
