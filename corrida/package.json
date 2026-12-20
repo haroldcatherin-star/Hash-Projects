@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "node pack-models.mjs && esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=game.js",
-    "dev": "esbuild src/main.js --bundle --format=esm --target=es2020 --outfile=game.js --sourcemap --watch --servedir=."
+    "dev": "esbuild src/main.js --bundle --format=esm --target=es2020 --outfile=game.js --sourcemap --watch --servedir=.",
+    "bestiaire": "esbuild tools/bestiaire.js --bundle --format=esm --target=es2020 --outfile=tools/bestiaire.bundle.js"
   },
   "dependencies": {
     "three": "0.170.0"
