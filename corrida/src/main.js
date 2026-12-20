@@ -63,7 +63,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   const later = (s, fn) => timers.push({ t: s, fn });
 
   // ---------- caméra
-  const cam = { mode: 'orbit', pos: V(30, 12, 0), look: V(0, 2, 0), yaw: 0, yawV: 0, fov: 50, t: 0, from: null, cine: 0, cineSide: V(), shot: 0, shotT: 0, fwd: V() };
+  const cam = { mode: 'orbit', pos: V(30, 12, 0), look: V(0, 2, 0), yaw: 0, yawV: 0, pitch: 0, zoom: 1, manualT: 99, fov: 50, t: 0, from: null, cine: 0, cineSide: V(), shot: 0, shotT: 0, fwd: V() };
   function gameCamTarget(outPos, outLook, dt) {
     const T = torero.pos;
     // tour d'honneur : la caméra suit le torero de dos, dans le sens de sa course
@@ -72,7 +72,10 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const dx = T.x - B.x, dz = T.z - B.z;
     const dist0 = Math.hypot(dx, dz);
     const freeze = !vu && bull.root.visible && ((bull.state === 'charge' && dist0 < 8) || (bull.state === 'runout' && bull.t < 1.4) || dist0 < 3);
-    if (dist0 > 1.5 && !freeze) {
+    // la souris a la main : le suivi automatique du taureau reprend 2,5 s après le dernier geste
+    cam.manualT += dt;
+    if (cam.manualT < 2.5) cam.yawV *= Math.max(0, 1 - dt * 8);
+    else if (dist0 > 1.5 && !freeze) {
       // la caméra ne tourne que si le taureau sort d'un cône de ±25° autour de l'axe de visée
       const want = Math.atan2(dx, dz);
       const d = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
@@ -82,9 +85,11 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     cam.yaw += cam.yawV * dt;
     const bx = Math.sin(cam.yaw), bz = Math.cos(cam.yaw);
     const rx = bz, rz = -bx;
-    const pt = camera.aspect < 0.9, dist = pt ? 6.4 : 4.4;
-    outPos.set(T.x + bx * dist + rx * (pt ? 0.5 : 0.85), pt ? 2.5 : 2.05, T.z + bz * dist + rz * (pt ? 0.5 : 0.85));
-    outLook.set(T.x - bx * 6 + rx * 0.2, 1.1, T.z - bz * 6 + rz * 0.2);
+    const pt = camera.aspect < 0.9, dist = (pt ? 6.4 : 4.4) * cam.zoom;
+    // inclinaison : vers le haut, la caméra monte et regarde plus bas (et inversement)
+    const h = (pt ? 2.5 : 2.05) * (0.75 + 0.25 * cam.zoom) + cam.pitch * 2.6 * cam.zoom;
+    outPos.set(T.x + bx * dist + rx * (pt ? 0.5 : 0.85), h, T.z + bz * dist + rz * (pt ? 0.5 : 0.85));
+    outLook.set(T.x - bx * 6 + rx * 0.2, 1.1 - cam.pitch * 1.6, T.z - bz * 6 + rz * 0.2);
     // garder la caméra dans l'arène
     const r = Math.hypot(outPos.x, outPos.z);
     if (r > R - 0.4) { outPos.x *= (R - 0.4) / r; outPos.z *= (R - 0.4) / r; outPos.y += (r - (R - 0.4)) * 0.4; }
@@ -474,6 +479,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     ['title', 'over', 'help', 'credits', 'pause', 'career', 'results', 'vuelta', 'wardrobe'].forEach(id => show(id, false));
     show('hud', true); show('pauseBtn', true); show('touch', coarse);
     lastHud = ''; hint(''); bars(false);
+    cam.pitch = 0; cam.manualT = 99;
+    lockMouse();
+    if (!coarse) later(mode === 'career' ? 3 : 1.2, () => { if (G.state === 'play' && !hintTxt) { hint('Bouge la souris pour tourner la caméra · molette : zoom'); later(4, () => { if (hintTxt.startsWith('Bouge la souris')) hint(''); }); } });
     if (mode === 'career') {
       const c = CORRIDAS[ci];
       banner(c.name, `${save.apodo} · ${c.place}`, 2.2);
@@ -680,6 +688,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   function pause(on) {
     if (!['play', 'triumph', 'vuelta', 'between'].includes(G.state) && !paused) return;
     paused = on; show('pause', on);
+    if (on && mouseLocked()) document.exitPointerLock?.();
     if (on) audio.ctx?.suspend?.(); else audio.ctx?.resume?.();
   }
 
@@ -695,7 +704,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       if (e.code === 'Space') { doDodge(); e.preventDefault(); }
       if (e.code === 'KeyE') doDesplante();
     }
-    if (e.code === 'Escape' || e.code === 'KeyP') pause(!paused);
+    // (Échap qui vient de libérer la souris a déjà mis la pause : on ne la retire pas aussitôt)
+    if ((e.code === 'Escape' && performance.now() - unlockedAt > 250) || e.code === 'KeyP') pause(!paused);
     if (e.code === 'Enter' && G.state === 'title' && $('help').hidden && $('credits').hidden) { e.preventDefault(); openCareer(); }
     if (e.code === 'Escape' && G.state === 'career') toTitle();
     if (e.code === 'Escape' && G.state === 'wardrobe') closeWardrobe();
@@ -707,8 +717,46 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   document.addEventListener('visibilitychange', () => { if (document.hidden && live()) pause(true); });
   $('c').addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || paused) return;
+    // premier clic sans souris capturée : on la capture (sans faire de passe)
+    if (live() && !mouseLocked() && lockWanted) { lockMouse(); if (lockOk) return; }
     if (e.button === 0) doPass(1); else if (e.button === 2) doPass(-1);
   });
+  // ---------- caméra à la souris : souris capturée (pointer lock) ; si le navigateur refuse,
+  // on utilise simplement le déplacement du curseur
+  let lockWanted = !coarse, lockOk = true;
+  const SENS = 0.0026;
+  const mouseLocked = () => document.pointerLockElement === $('c');
+  function lockMouse() {
+    if (!lockWanted || !lockOk || mouseLocked()) return;
+    try { const r = $('c').requestPointerLock?.(); r?.catch?.(() => { lockOk = false; }); } catch { lockOk = false; }
+  }
+  document.addEventListener('pointerlockerror', () => { lockOk = false; });
+  let unlockedAt = 0;
+  document.addEventListener('pointerlockchange', () => {
+    // Échap libère la souris : on met en pause pour que le curseur serve au menu
+    if (!mouseLocked()) { unlockedAt = performance.now(); if (live() && !paused) pause(true); }
+  });
+  const camLive = () => cam.mode === 'game' && ['play', 'vuelta', 'triumph', 'between'].includes(G.state) && !paused;
+  function turnCam(dx, dy) {
+    cam.yaw -= dx * SENS;
+    cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * SENS * 0.8, -0.28, 0.55);
+    cam.manualT = 0;
+  }
+  addEventListener('mousemove', e => {
+    if (!camLive() || coarse) return;
+    if (mouseLocked() || !lockOk) turnCam(e.movementX || 0, e.movementY || 0);
+  });
+  $('c').addEventListener('wheel', e => {
+    if (!camLive()) return;
+    e.preventDefault();
+    cam.zoom = THREE.MathUtils.clamp(cam.zoom * Math.exp(e.deltaY * 0.0012), 0.65, 1.8);
+  }, { passive: false });
+  // téléphone : glisser le doigt sur l'arène (hors joystick et boutons) tourne la caméra
+  const drag = { id: null, x: 0, y: 0 };
+  $('c').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && camLive() && drag.id === null) { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; } });
+  $('c').addEventListener('pointermove', e => { if (e.pointerId === drag.id && camLive()) { turnCam((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4); drag.x = e.clientX; drag.y = e.clientY; } });
+  const dragEnd = e => { if (e.pointerId === drag.id) drag.id = null; };
+  $('c').addEventListener('pointerup', dragEnd); $('c').addEventListener('pointercancel', dragEnd);
   $('c').addEventListener('contextmenu', e => e.preventDefault());
 
   // joystick tactile
@@ -753,7 +801,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   $('resAgain').onclick = () => startGame('career', G.ci);
   $('toTitle').onclick = toTitle;
   $('quit').onclick = () => { paused = false; audio.ctx?.resume?.(); toTitle(); };
-  $('resume').onclick = () => pause(false);
+  $('resume').onclick = () => { pause(false); lockMouse(); };
   $('pauseBtn').onclick = () => pause(true);
   $('helpBtn').onclick = () => { show('help', true); show('title', false); };
   $('helpClose').onclick = () => { show('help', false); show('title', true); };
@@ -915,6 +963,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       audio.crowdLevel(Math.min(1, G.ovation / 100));
     }
     dust.update(dt); petals.update(dt); mote.update(time); blood.update(dt);
+    // hors du jeu (menus, bilan, vestiaire) la souris est rendue
+    if (mouseLocked() && !['play', 'vuelta', 'triumph', 'between'].includes(G.state)) document.exitPointerLock?.();
     arena.update(time); arena.animateToril(dt);
     G.red = Math.max(0, G.red - rdt * 1.2);
     grade.uniforms.uRed.value = G.red; grade.uniforms.uTime.value = time;
