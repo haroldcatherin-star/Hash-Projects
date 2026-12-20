@@ -65,6 +65,18 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
 
   // ---------- caméra
   const cam = { mode: 'orbit', pos: V(30, 12, 0), look: V(0, 2, 0), yaw: 0, yawV: 0, pitch: 0, zoom: 1, manualT: 99, fov: 50, t: 0, from: null, cine: 0, cineSide: V(), shot: 0, shotT: 0, fwd: V() };
+  // ne jamais entrer dans le taureau (sinon il disparaît de l'image le temps de passer)
+  function keepOutOfBull(P) {
+    if (!bull.root.visible) return;
+    const f = bull.fwd, L = bull.len, k = bull.size;
+    const ax = bull.pos.x - f.x * L * 0.5, az = bull.pos.z - f.z * L * 0.5;
+    const px = P.x - ax, pz = P.z - az;
+    const u = THREE.MathUtils.clamp((px * f.x + pz * f.z) / L, 0, 1);
+    const qx = px - f.x * L * u, qz = pz - f.z * L * u, d = Math.hypot(qx, qz) || 1e-4;
+    const minD = 1.1 * k + 0.35;
+    if (d < minD && P.y < 2.2 * k) { P.x += qx / d * (minD - d); P.z += qz / d * (minD - d); P.y += (minD - d) * 0.6; }
+  }
+  let bullOff = 0; // temps passé par le taureau hors du cadre
   function gameCamTarget(outPos, outLook, dt) {
     const T = torero.pos;
     // tour d'honneur : la caméra suit le torero de dos, dans le sens de sa course
@@ -72,16 +84,20 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const B = vu ? V(Math.sin(torero.yaw), 0, Math.cos(torero.yaw)).multiplyScalar(6).add(T) : bull.root.visible ? bull.pos : V(0, 0, 0);
     const dx = T.x - B.x, dz = T.z - B.z;
     const dist0 = Math.hypot(dx, dz);
-    const freeze = !vu && bull.root.visible && ((bull.state === 'charge' && dist0 < 8) || (bull.state === 'runout' && bull.t < 1.4) || dist0 < 3);
-    // la souris a la main : le suivi automatique du taureau reprend 2,5 s après le dernier geste
+    const lost = bullOff > 0.3; // taureau hors du cadre : la caméra le rattrape plus vite
+    const freeze = !vu && bull.root.visible && ((bull.state === 'charge' && dist0 < 8) || (bull.state === 'runout' && bull.t < 0.9) || (dist0 < 3 && !lost));
+    // la souris a la main : le suivi automatique du taureau reprend 1,5 s après le dernier geste
+    // (0,6 s si le taureau, hors du cadre, se prépare à charger)
     cam.manualT += dt;
-    if (cam.manualT < 2.5) cam.yawV *= Math.max(0, 1 - dt * 8);
+    const hold = bullOff > 0.4 && ['prepare', 'feint', 'charge', 'recover'].includes(bull.state) ? 0.6 : 1.5;
+    if (cam.manualT < hold) cam.yawV *= Math.max(0, 1 - dt * 8);
     else if (dist0 > 1.5 && !freeze) {
       // la caméra ne tourne que si le taureau sort d'un cône de ±25° autour de l'axe de visée
       const want = Math.atan2(dx, dz);
       const d = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
       const dz0 = 0.42, ex = Math.abs(d) > dz0 ? d - Math.sign(d) * dz0 : 0;
-      cam.yawV += (THREE.MathUtils.clamp(ex * 2.4, -1.7, 1.7) - cam.yawV) * Math.min(1, dt * 4);
+      const mx = lost ? 2.6 : 1.7;
+      cam.yawV += (THREE.MathUtils.clamp(ex * (lost ? 3.5 : 2.4), -mx, mx) - cam.yawV) * Math.min(1, dt * 4);
     } else cam.yawV *= Math.max(0, 1 - dt * 5);
     cam.yaw += cam.yawV * dt;
     const bx = Math.sin(cam.yaw), bz = Math.cos(cam.yaw);
@@ -91,6 +107,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const h = (pt ? 2.5 : 2.05) * (0.75 + 0.25 * cam.zoom) + cam.pitch * 2.6 * cam.zoom;
     outPos.set(T.x + bx * dist + rx * (pt ? 0.5 : 0.85), h, T.z + bz * dist + rz * (pt ? 0.5 : 0.85));
     outLook.set(T.x - bx * 6 + rx * 0.2, 1.1 - cam.pitch * 1.6, T.z - bz * 6 + rz * 0.2);
+    keepOutOfBull(outPos);
     // garder la caméra dans l'arène
     const r = Math.hypot(outPos.x, outPos.z);
     if (r > R - 0.4) { outPos.x *= (R - 0.4) / r; outPos.z *= (R - 0.4) / r; outPos.y += (r - (R - 0.4)) * 0.4; }
@@ -114,6 +131,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       gameCamTarget(_p, _l, dt);
       const k = 1 - Math.exp(-dt * 6);
       cam.pos.lerp(_p, k); cam.look.lerp(_l, 1 - Math.exp(-dt * 8));
+      keepOutOfBull(cam.pos);
       const head = bull.head(V());
       const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
       if (bull.state === 'charge') fov = 50 - THREE.MathUtils.clamp((10 - D) / 10, 0, 1) * 6;
@@ -748,7 +766,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   function turnCam(dx, dy) {
     cam.yaw -= dx * SENS;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * SENS * 0.8, -0.28, 0.55);
-    cam.manualT = 0;
+    // un petit tremblement de souris ne coupe pas le suivi automatique du taureau
+    if (Math.abs(dx) + Math.abs(dy) > 3) cam.manualT = 0;
   }
   addEventListener('mousemove', e => {
     if (!camLive() || coarse) return;
@@ -867,6 +886,28 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     r.rotation.x = -Math.PI / 2; r.position.y = 0.03; scene.add(r); return r;
   });
   let ringA = 0;
+  // flèche au bord de l'écran quand le taureau est hors du cadre (on ne le perd jamais de vue)
+  const arrowEl = $('bullArrow'), _ap = V();
+  function updateArrow(dt) {
+    let on = false;
+    if (bull.root.visible && ['play', 'between'].includes(G.state) && !['enter', 'exit', 'hidden'].includes(bull.state)) {
+      _ap.copy(bull.pos).setY(0.9 * bull.size).project(camera);
+      let x = _ap.x, y = _ap.y;
+      if (_ap.z > 1) { x = -x; y = -y; if (Math.abs(x) + Math.abs(y) < 1e-3) y = -1; }
+      const out = _ap.z > 1 || Math.abs(x) > 1 || Math.abs(y) > 1;
+      bullOff = out ? bullOff + dt : 0;
+      if (out) {
+        on = true;
+        const k = 1 / Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.84);
+        x *= k; y *= k;
+        const a = Math.atan2(-y * innerHeight, x * innerWidth);
+        arrowEl.style.transform = `translate(${(x * 0.5 + 0.5) * innerWidth}px, ${(-y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%) rotate(${a}rad)`;
+        // plus rouge quand il charge
+        arrowEl.classList.toggle('hot', bull.state === 'charge' || bull.state === 'prepare');
+      }
+    } else bullOff = 0;
+    arrowEl.classList.toggle('on', on);
+  }
   function updateRings(dt) {
     const on = G.state === 'play' && bull.state === 'charge' && !bull.lured && torero.canMove && cam.mode === 'game';
     ringA += ((on ? 1 : 0) - ringA) * Math.min(1, dt * (on ? 6 : 10));
@@ -952,6 +993,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       cape.pinWeight = down || G.capeLost ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
       cape.capsules = [...torero.capsules(), ...(bull.root.visible ? bull.capsules() : [])];
       updateRings(dt);
+      updateArrow(dt);
       cape.update(dt, torero.handL, torero.handR, time);
       // objets lancés par la foule
       throwables.update(dt, time, vu ? torero.pos : null, p => dust.emit(p, 5, 0.2, 0.5, 0.6), onPick);
