@@ -38,6 +38,8 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères |
 | `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, objets, sauvegarde |
 | `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
+| `src/ragdoll.js` | Poupée physique de la cogida : 16 articulations (Verlet), contraintes d'os et de butées, le squelette suit les points |
+| `src/blood.js` | Sang : gouttes, taches sur le sable, flaques (désactivable dans le menu Pause) |
 | `src/wardrobe.js` | Vestiaire : catalogue (habits, broderies, motifs, capes, montera, visage), prix, achat, surnom |
 | `src/fx.js` | Poussière, pétales, post-traitement (bloom, vignette, grain) |
 | `src/audio.js` | Sons synthétisés : foule, « olé », sabots, trompette |

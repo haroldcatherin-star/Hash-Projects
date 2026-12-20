@@ -1,5 +1,6 @@
 // Torero : modèle « Man » (Quaternius) habillé en habit de lumière, montera, bras pilotés par IK.
 import * as THREE from 'three';
+import { Ragdoll } from './ragdoll.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -15,7 +16,20 @@ function traje(mat, kind, u, L) {
     sh.vertexShader = 'uniform mat4 uBindM; varying vec3 vPB; varying vec3 vNB;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vPB = (uBindM * vec4(position, 1.0)).xyz; vNB = normalize(mat3(uBindM) * normal);`);
     sh.fragmentShader = `varying vec3 vPB; varying vec3 vNB;
-      uniform vec3 uGold; uniform float uGoldMetal; uniform float uGoldRough; uniform float uMotif;
+      uniform vec3 uGold; uniform float uGoldMetal; uniform float uGoldRough; uniform float uMotif; uniform vec4 uWound[3];
+      // sang : taches autour des blessures, qui coulent vers le bas
+      float bloodAt(vec3 p) {
+        float b = 0.0;
+        for (int i = 0; i < 3; i++) {
+          vec4 w = uWound[i];
+          if (w.w < 0.001) continue;
+          vec3 d = p - w.xyz;
+          d.y *= d.y < 0.0 ? 0.45 + 0.25 * sin(p.x * 160.0) : 1.3;
+          float wob = 0.012 * sin(p.x * 90.0 + p.y * 70.0) + 0.009 * sin(p.y * 130.0 - p.z * 80.0);
+          b = max(b, 1.0 - smoothstep(w.w * 0.7, w.w, length(d) + wob));
+        }
+        return b;
+      }
       // motifs de broderie (coordonnées en mètres sur le corps)
       float motifPat(vec3 p) {
         if (uMotif < 0.5) { // arabesques
@@ -59,9 +73,12 @@ function traje(mat, kind, u, L) {
         vec3 pm = vPB;
         float gold = goldMask(pm, normalize(vNB));
         ${kind === 'socks' ? 'float shoe = 1.0 - smoothstep(0.07, 0.09, pm.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), shoe);' : ''}
-        diffuseColor.rgb = mix(diffuseColor.rgb, uGold, gold);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGold, gold);
+        float bloodK = bloodAt(pm);
+        gold *= 1.0 - bloodK;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.004, 0.01), bloodK * 0.93);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, uGoldRough, gold);`)
+        roughnessFactor = mix(mix(roughnessFactor, uGoldRough, gold), 0.22, bloodK);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, uGoldMetal, gold);`);
   };
@@ -137,6 +154,7 @@ const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
 
 // pose des mains (repère du corps : avant = +Z, gauche = +X)
+const GETUP = 1.45, KNEEL = 0.6; // durée du relevé (s), dont la mise à genoux
 const STANCE = { spread: 0.6, y: 1.04, fwd: 0.42, rot: 0, twist: 0, lean: 0, lead: 0 };
 
 export class Torero {
@@ -155,7 +173,9 @@ export class Torero {
     m.position.y = -box.min.y * this.scale - 1;
     this.pivot.add(m);
     this.root.updateMatrixWorld(true);
-    this.L = { uGold: { value: new THREE.Color(0.72, 0.48, 0.12) }, uGoldMetal: { value: 1 }, uGoldRough: { value: 0.38 }, uMotif: { value: 0 } };
+    this.L = { uGold: { value: new THREE.Color(0.72, 0.48, 0.12) }, uGoldMetal: { value: 1 }, uGoldRough: { value: 0.38 }, uMotif: { value: 0 },
+      uWound: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] } };
+    this.wounds = [];
     this.suit = []; this.skin = null; this.hair = null;
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -222,7 +242,39 @@ export class Torero {
     this.remateFrom = null;
     this.arms = 1;
     this.sprint = false;
+    this.rag = new Ragdoll(m, { flipLR: this.flipLR });
+    // position de chaque pied dans le repère de son tibia (pose de référence)
+    this.footInLeg = {};
+    for (const s of ['L', 'R']) this.footInLeg[s] = this.rag.bone['LowerLeg' + s].worldToLocal(this.rag.bone['Foot' + s].getWorldPosition(V()));
+    this.boneByName = n => this.rag.bone[n] || bone(n);
   }
+
+  // ---- blessures : tache de sang sur l'habit (repère de la pose de référence) + point d'où le sang coule
+  addWound() {
+    const spots = [
+      { p: [0.1, 0.62, 0.075], a: 'UpperLegL', b: 'LowerLegL', t: 0.45 },
+      { p: [-0.1, 0.62, 0.075], a: 'UpperLegR', b: 'LowerLegR', t: 0.45 },
+      { p: [0.13, 0.98, 0.05], a: 'Hips', b: 'Torso', t: 0.7 },
+      { p: [-0.13, 1.0, 0.05], a: 'Hips', b: 'Torso', t: 0.75 },
+    ];
+    const free = spots.filter(s => !this.wounds.some(w => w.spot === s));
+    const spot = (free.length ? free : spots)[Math.floor(Math.random() * (free.length || spots.length))];
+    const slot = this.wounds.length < 3 ? this.wounds.length : Math.floor(Math.random() * 3);
+    const w = { spot, slot, r: 0.012, target: 0.075 + Math.random() * 0.03, side: spot.p[0] };
+    this.wounds[slot] = w;
+    this.L.uWound.value[slot].set(...spot.p, w.r);
+    return w;
+  }
+  clearWounds() { this.wounds = []; for (const v of this.L.uWound.value) v.set(0, 0, 0, 0); }
+  // position (monde) d'une blessure, entre deux os, un peu décalée vers l'extérieur/avant
+  woundPos(w, out) {
+    const A = this.boneByName(w.spot.a).getWorldPosition(V()), B = this.boneByName(w.spot.b).getWorldPosition(V());
+    out.copy(A).lerp(B, w.spot.t);
+    const fwd = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), left = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    if (!this.rag.active) out.addScaledVector(fwd, 0.07).addScaledVector(left, Math.sign(w.side) * 0.04);
+    return out;
+  }
+  get lastWound() { return this.wounds.reduce((a, w) => (w && (!a || w.born > a.born) ? w : a), null); }
 
   // apparence : { suit: '#hex', gold: [r,g,b] (linéaire), metal, rough, motif: 0..3, skin: '#hex', hair: '#hex', trim: 0..2 }
   setLook(l) {
@@ -252,19 +304,36 @@ export class Torero {
     this.vel.copy(dirWorld).setY(0).normalize().multiplyScalar(7);
     return true;
   }
-  gore(awayDir) {
+  // cogida : la corne soulève le torero par la cuisse ; il bascule en arrière par-dessus le taureau,
+  // puis la poupée physique prend le relais (chute, rebonds, glissade sur le sable)
+  gore(awayDir, power = 1) {
     this.mode = 'tossed'; this.t = 0;
-    const a = awayDir.clone().setY(0).normalize();
-    this.yaw = Math.atan2(-a.x, -a.z); // il fait face au taureau et part en arrière
-    this.toss.v.copy(a).multiplyScalar(3.4).setY(5.6);
-    this.toss.ang = 0;
+    // la corne le jette en biais, par-dessus l'épaule du taureau (pas droit devant, dans sa course)
+    const f = awayDir.clone().setY(0).normalize(), sl = V(-f.z, 0, f.x), sd = Math.random() < 0.5 ? 1 : -1;
+    const a = f.clone().multiplyScalar(0.55).addScaledVector(sl, sd * 0.85).normalize();
+    this.tossDir = a.clone();
+    const lat = V(-a.z, 0, a.x), spin = (Math.random() - 0.5) * 2.4;
     this.vel.set(0, 0, 0);
+    this.pivot.rotation.set(0, 0, 0); this.pivot.position.y = 1;
+    this.rag.capture(this.root);
+    const P = power * (0.9 + Math.random() * 0.25);
+    const up = { pelvis: 5.2, chest: 4.2, neck: 3.4, head: 3.0, hpL: 5.6, hpR: 5.6, knL: 6.4, knR: 6.4, ftL: 6.8, ftR: 6.8, shL: 3.7, shR: 3.7, elL: 3.7, elR: 3.7, haL: 3.9, haR: 3.9 };
+    const back = { pelvis: 3.0, chest: 3.8, neck: 4.4, head: 4.8, hpL: 2.6, hpR: 2.6, knL: 1.6, knR: 1.6, ftL: 0.6, ftR: 0.6, shL: 4.0, shR: 4.0, elL: 3.6, elR: 3.6, haL: 3.2, haR: 3.2 };
+    this.rag.kickAll(name => {
+      const side = name.endsWith('L') ? 1 : name.endsWith('R') ? -1 : 0;
+      const v = V().addScaledVector(a, back[name] * P).setY(up[name] * P).addScaledVector(lat, side * spin);
+      if (name.startsWith('ha') || name.startsWith('el')) v.add(V((Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3));
+      return v;
+    });
+    const w = this.addWound(); w.born = performance.now();
+    return w;
   }
   triumph() { this.mode = 'triumph'; this.t = 0; this.vel.set(0, 0, 0); }
   reset(p, yaw) {
     this.pos.copy(p); this.yaw = yaw; this.mode = 'stance'; this.t = 0; this.vel.set(0, 0, 0);
     this.invuln = 0; this.legYaw = 0; this.twist = 0; this.pose = { ...STANCE };
     this.pivot.rotation.set(0, 0, 0); this.pivot.position.y = 1;
+    this.rag.active = false; this.getupFrom = null;
   }
   push(dx, dz) { this.pos.x += dx; this.pos.z += dz; }
 
@@ -304,7 +373,24 @@ export class Torero {
   update(dt, move, faceTarget, opts = {}) {
     this.t += dt;
     this.invuln = Math.max(0, this.invuln - dt);
+    for (const w of this.wounds) if (w && w.r < w.target) { w.r = Math.min(w.target, w.r + dt * 0.035); this.L.uWound.value[w.slot].w = w.r; }
     const m = this.mode;
+
+    // ---- cogida : la poupée physique pilote le squelette
+    if (m === 'tossed' || m === 'down') {
+      this.rag.step(dt, opts);
+      const pv = this.rag.get('pelvis', V());
+      this.pos.set(pv.x, 0, pv.z);
+      if (m === 'tossed' && this.rag.landed) { this.mode = 'down'; this.t = 0; }
+      if (m === 'down' && this.t > 1.3 && (this.rag.settled || this.t > 3.4)) this.startGetup();
+      else {
+        this.root.rotation.set(0, this.yaw, 0);
+        this.rag.apply(this.root);
+        this.arms = 0;
+        this.b.hL.getWorldPosition(this.handL); this.b.hR.getWorldPosition(this.handR);
+        return;
+      }
+    }
 
     // ---- passe : progression pilotée par la position du taureau (« temple »)
     if (m === 'pass') {
@@ -340,27 +426,11 @@ export class Torero {
       this.turnRate = step / Math.max(dt, 1e-4);
     }
 
-    // ---- cogida : envol, chute sur le dos, relevé
+    // ---- relevé : on part de la pose où la chute l'a laissé
     let lying = false;
-    if (m === 'tossed') {
-      this.toss.v.y -= 15 * dt;
-      this.pos.addScaledVector(this.toss.v, dt);
-      this.toss.ang = Math.max(-1.5, this.toss.ang - dt * 2.6);
-      this.pivot.rotation.x = this.toss.ang;
-      if (this.pos.y <= 0 && this.t > 0.2) { this.pos.y = 0; this.mode = 'down'; this.t = 0; }
-      lying = true;
-    } else if (m === 'down') {
-      const k = ease(Math.min(1, this.t / 0.18));
-      this.pivot.rotation.x = lerp(this.toss.ang, -1.52, k);
-      this.pivot.position.y = lerp(1, 0.17, k);
-      if (this.t > 1.4) { this.mode = 'getup'; this.t = 0; }
-      lying = true;
-    } else if (m === 'getup') {
-      const k = ease(Math.min(1, this.t / 0.85));
-      this.pivot.rotation.x = lerp(-1.52, 0, k);
-      this.pivot.position.y = lerp(0.17, 1, Math.min(1, k * 1.3));
-      if (this.t > 0.85) { this.mode = 'stance'; this.t = 0; this.invuln = 1.2; this.pivot.rotation.x = 0; this.pivot.position.y = 1; }
-      lying = this.t < 0.4;
+    if (this.mode === 'getup') {
+      if (this.t > GETUP) { this.mode = 'stance'; this.t = 0; this.invuln = 1.2; this.getupFrom = null; }
+      lying = this.t < GETUP * 0.5;
     }
 
     // ---- locomotion : jambes orientées vers le déplacement, marche arrière jouée à l'envers
@@ -396,7 +466,7 @@ export class Torero {
     for (const k in tp) this.pose[k] += (tp[k] - this.pose[k]) * kk;
     const P = this.pose;
     const left = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const holdArms = !lying && m !== 'getup';
+    const holdArms = !lying && m !== 'getup' && !this.noCape;
     if (!lying) {
       // jambes vers le déplacement, buste qui reste face au taureau
       rotWorld(this.b.hips, UP, this.legYaw);
@@ -430,8 +500,54 @@ export class Torero {
       const sr = this.b.uaR.getWorldPosition(V());
       twoBoneIK(this.b.uaR, this.b.laR, this.b.hR, wR, sr.clone().add(V(0, -1, 0)).addScaledVector(back, 0.7).addScaledVector(left, -0.5));
     }
+    // relevé en deux temps : de la pose au sol vers une pose à genoux, puis debout (pose animée)
+    if (this.mode === 'getup' && this.getupFrom) {
+      const A = this.getupFrom.map(([o]) => [o.quaternion.clone(), o.position.clone()]);
+      this.kneelPose(left);
+      const K = this.getupFrom.map(([o]) => [o.quaternion.clone(), o.position.clone()]);
+      const t = this.t, ph1 = t < KNEEL;
+      const e = ease(ph1 ? t / KNEEL : Math.min(1, (t - KNEEL) / (GETUP - KNEEL)));
+      this.getupFrom.forEach(([o, q, p], i) => {
+        const [qa, pa] = ph1 ? [q, p] : K[i], [qb, pb] = ph1 ? K[i] : A[i];
+        o.quaternion.slerpQuaternions(qa, qb, e);
+        o.position.lerpVectors(pa, pb, e);
+      });
+      this.root.updateMatrixWorld(true);
+    }
     this.b.hL.getWorldPosition(this.handL);
     this.b.hR.getWorldPosition(this.handR);
+  }
+
+  // pose à genoux construite à partir de la pose animée : bassin abaissé, tibias à plat vers
+  // l'arrière, buste penché en avant (les pieds suivent le bout des tibias)
+  kneelPose(left) {
+    const B = this.rag.bone;
+    const body = B.Body.getWorldPosition(V()); body.y -= 0.37;
+    this.rag.setWorld(B.Body, B.Body.getWorldQuaternion(new THREE.Quaternion()), body.addScaledVector(V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), -0.08));
+    for (const s of ['L', 'R']) {
+      rotWorld(B['UpperLeg' + s], left, s === 'L' ? -0.2 : -0.35);
+      rotWorld(B['LowerLeg' + s], left, 1.5);
+      const ft = B['LowerLeg' + s].localToWorld(this.footInLeg[s].clone());
+      this.rag.setWorld(B['Foot' + s], B['Foot' + s].getWorldQuaternion(new THREE.Quaternion()), ft);
+    }
+    rotWorld(this.b.torso, left, 0.35);
+    rotWorld(this.b.head, left, -0.2);
+  }
+
+  // fin de la chute : il se relève tourné vers ses pieds, depuis la pose exacte où il est tombé
+  startGetup() {
+    const R = this.rag, B = R.bone;
+    const pel = R.get('pelvis', V()), fm = R.get('ftL', V()).add(R.get('ftR', V())).multiplyScalar(0.5);
+    const keep = [B.Body, B.FootL, B.FootR].map(b => [b, b.getWorldQuaternion(new THREE.Quaternion()), b.getWorldPosition(V())]);
+    if (Math.hypot(fm.x - pel.x, fm.z - pel.z) > 0.1) this.yaw = Math.atan2(fm.x - pel.x, fm.z - pel.z);
+    this.pos.set(pel.x, 0, pel.z);
+    this.root.rotation.set(0, this.yaw, 0);
+    this.root.updateMatrixWorld(true);
+    for (const [b, q, p] of keep) R.setWorld(b, q, p);
+    this.getupFrom = R.all.map(o => [o, o.quaternion.clone(), o.position.clone()]);
+    R.active = false;
+    this.mode = 'getup'; this.t = 0; this.arms = 0;
+    this.legYaw = 0; this.twist = 0; this.headYaw = 0;
   }
 
   localDir(v) {
@@ -442,7 +558,8 @@ export class Torero {
 
   capsules() {
     const p = this.pos;
-    if (this.mode === 'down' || this.mode === 'tossed') return [];
+    if (this.rag.active) return this.rag.capsules();
+    if (this.mode === 'getup') return [];
     return [{ a: V(p.x, p.y + 0.12, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.2 }];
   }
 }

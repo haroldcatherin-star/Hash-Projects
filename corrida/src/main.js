@@ -10,6 +10,7 @@ import { Dust, motes, Petals, makeComposer } from './fx.js';
 import { Audio } from './audio.js';
 import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave } from './career.js';
 import { Throwables } from './collect.js';
+import { Blood } from './blood.js';
 import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, randomApodo } from './wardrobe.js';
 
 {
@@ -41,6 +42,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   const texLoader = new THREE.TextureLoader(manager);
   const arena = buildArena(scene, renderer, texLoader, quality);
   const dust = new Dust(scene);
+  const blood = new Blood(scene, quality.high ? {} : { maxDrops: 240, maxSplats: 150 });
   const mote = motes(scene);
   const petals = new Petals(scene);
   const audio = new Audio();
@@ -87,7 +89,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const r = Math.hypot(outPos.x, outPos.z);
     if (r > R - 0.4) { outPos.x *= (R - 0.4) / r; outPos.z *= (R - 0.4) / r; outPos.y += (r - (R - 0.4)) * 0.4; }
   }
-  const _p = V(), _l = V();
+  const _p = V(), _l = V(), _wp = V();
   function updateCamera(dt, t) {
     let fov = 50;
     if (cam.mode === 'orbit') {
@@ -109,6 +111,16 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       const head = bull.head(V());
       const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
       if (bull.state === 'charge') fov = 50 - THREE.MathUtils.clamp((10 - D) / 10, 0, 1) * 6;
+    } else if (cam.mode === 'cogida') {
+      cam.t += dt;
+      const P = torero.rag.active ? torero.rag.get('pelvis', V()) : V().copy(torero.pos).setY(0.8);
+      const at = s => V(P.x + s.x * 4.4 - cam.cogDir.x * 1.6, 1.8, P.z + s.z * 4.4 - cam.cogDir.z * 1.6);
+      let c = at(cam.cogSide);
+      if (Math.hypot(c.x, c.z) > R - 0.7) { const o = at(V().copy(cam.cogSide).negate()); if (Math.hypot(o.x, o.z) < Math.hypot(c.x, c.z)) { cam.cogSide.negate(); c = o; } }
+      _p.copy(c); _l.set(P.x, Math.max(0.35, P.y * 0.7), P.z);
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 3.5)); cam.look.lerp(_l, 1 - Math.exp(-dt * 8));
+      fov = 44;
+      if ((torero.mode === 'stance' && cam.t > 0.5) || !['play', 'ending'].includes(G.state)) cam.mode = 'game';
     } else if (cam.mode === 'cine') {
       cam.cine -= dt; cam.shotT += dt;
       const T = torero.pos, S = cam.cineSide, F = cam.fwd, k = cam.shotT;
@@ -223,6 +235,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
 
   function doPass(side) {
     if (G.state !== 'play' || !torero) return;
+    if (G.capeLost) { hint('Ramasse d’abord ta cape : marche dessus'); return; }
     const charging = bull.state === 'charge' && !bull.lured;
     if (charging && !torero.canMove) { G.buffer = { side, t: 0.22 }; return; }
     if (!charging) {
@@ -314,14 +327,23 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     },
     onGore(dir) {
       G.pending = 0;
-      torero.gore(dir);
+      // la corne frappe : jet de sang, la poupée physique s'envole
+      const w = torero.gore(dir, 0.95 + Math.min(0.25, bull.speed / 40));
+      G.wound = w; G.bleed = 1; G.pooled = false; G.capeLost = true; G.capeMsg = false;
+      // caméra de côté qui suit la chute (du côté où elle se trouve déjà)
+      const td = torero.tossDir, sdv = V(-td.z, 0, td.x);
+      if (sdv.dot(V().subVectors(cam.pos, torero.pos)) < 0) sdv.negate();
+      cam.mode = 'cogida'; cam.t = 0; cam.cogSide = sdv; cam.cogDir = td.clone();
+      if (save.blood === false) torero.clearWounds();
+      const wp = torero.woundPos(w, V());
+      blood.burst(wp, V().copy(dir).setY(0.9), 70, 5.5, 0.5);
+      blood.burst(wp, V(0, 1, 0), 25, 3, 0.8);
       G.hearts--; G.combo = 0; G.ovation = Math.max(0, G.ovation - 18);
       G.shake = 1; G.red = 1;
       audio.thud(); audio.gasp();
       slowmo(0.35, 0.7);
       feedback('¡Cogida!', G.hearts > 0 ? 'Relève-toi !' : '', true);
       dust.emit(torero.pos, 40, 0.8, 1.5, 1.4);
-      later(0.45, () => { dust.emit(torero.pos, 30, 0.7, 1.0, 1.3); audio.thud(); });
       if (G.hearts <= 0) { G.state = 'ending'; hint(''); later(2.2, G.mode === 'career' ? () => finishCorrida(true) : gameOver); }
     },
     onExited() { arena.setToril(false); },
@@ -418,7 +440,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   }
   function startBull() {
     G.info = G.mode === 'career' ? G.bulls[G.round - 1] : endlessBull(G.round);
-    G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0;
+    G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0; G.capeLost = false;
     applyBull(G.info);
     arena.setToril(true);
     audio.clarin('call');
@@ -440,7 +462,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       state: 'play', score: 0, hearts: 3, round: 1, combo: 0, ovation: 0, passes: 0, oles: 0, pending: 0, desplante: false, charges: 0,
     });
     timers.length = 0;
-    petals.clear(); throwables.clear(); crowd.wave(false);
+    petals.clear(); throwables.clear(); crowd.wave(false); blood.clear(); torero.clearWounds(); G.wound = null;
     bull.state = 'hidden'; bull.root.visible = false;
     torero.reset(V(-3, 0, 0), Math.PI / 2);
     cape.pinWeight = 1;
@@ -558,7 +580,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     ['title', 'career', 'results', 'over'].forEach(id => show(id, false));
     timers.length = 0; throwables.clear(); crowd.wave(false);
     bull.state = 'hidden'; bull.root.visible = false;
-    torero.reset(V(0, 0, 0), 2.2);
+    torero.reset(V(0, 0, 0), 2.2); torero.clearWounds(); blood.clear(); G.wound = null;
     torero.mode = 'show';
     torero.update(0, V(), null); cape.pinWeight = 1; cape.reset(torero.handL, torero.handR);
     cam.mode = 'wardrobe'; cam.wa = torero.yaw + 0.45; cam.drag = null;
@@ -737,6 +759,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   $('helpClose').onclick = () => { show('help', false); show('title', true); };
   $('credBtn').onclick = () => { show('credits', true); show('title', false); };
   $('credClose').onclick = () => { show('credits', false); show('title', true); };
+  const bloodLabel = () => { $('bloodBtn').textContent = save.blood === false ? 'Remettre le sang' : 'Masquer le sang'; };
+  blood.setEnabled(save.blood !== false); bloodLabel();
+  $('bloodBtn').onclick = () => { save.blood = save.blood === false; writeSave(save); blood.setEnabled(save.blood); if (!save.blood) torero?.clearWounds(); bloodLabel(); };
   $('muteBtn').onclick = () => { audio.setMuted(!audio.muted); $('muteBtn').textContent = audio.muted ? 'Remettre le son' : 'Couper le son'; };
 
   const sizeDust = () => { dust.mat.uniforms.uScale.value = innerHeight * 0.6; };
@@ -753,7 +778,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   // ---------- collisions : barrière, burladeros, corps du taureau
   function collide() {
     const T = torero.pos;
-    if (torero.mode === 'tossed') return;
+    if (torero.rag.active) return;
     let r = Math.hypot(T.x, T.z);
     if (r > R - 0.9) { T.x *= (R - 0.9) / r; T.z *= (R - 0.9) / r; }
     for (const b of arena.burladeros) {
@@ -842,13 +867,33 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         } else if (bull.state === 'runout') torero.passDrive = Math.min(1, torero.passU + dt * 2.2);
         else torero.passDrive = null;
       }
-      torero.sprint = sprinting();
-      torero.update(dt, mv, face, { lockFacing });
+      torero.sprint = sprinting(); torero.noCape = !!G.capeLost;
+      torero.update(dt, mv, face, { lockFacing, obstacles: bull.root.visible ? bull.capsules() : null, ringR: R - 0.3 });
+      // le sang coule de la blessure : traînée en l'air, flaque au sol, quelques gouttes ensuite
+      if (G.wound) {
+        const wp = torero.woundPos(G.wound, _wp);
+        if (torero.mode === 'tossed') blood.trail(wp, V(0, 0.3, 0), 45, dt);
+        else if (torero.mode === 'down') {
+          blood.trail(wp, V(), 9, dt);
+          if (!G.pooled && torero.t > 0.35) { G.pooled = true; blood.pool(wp.x, wp.z, 0.6 + Math.random() * 0.3, 4); }
+        } else if (G.bleed > 0) { G.bleed = Math.max(0, G.bleed - dt / 30); blood.trail(wp, V(0, -0.1, 0), 4 * G.bleed, dt); }
+      }
       if (G.buffer) { G.buffer.t -= rdt; if (torero.canMove) { const b = G.buffer; G.buffer = null; doPass(b.side); } else if (G.buffer.t <= 0) G.buffer = null; }
       bull.update(dt, ctx);
       collide();
-      const down = ['tossed', 'down'].includes(torero.mode);
-      cape.pinWeight = down ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
+      const down = ['tossed', 'down'].includes(torero.mode) || (torero.mode === 'getup' && torero.t < 0.75);
+      // cape perdue pendant la cogida : elle reste au sol jusqu'à ce qu'il marche dessus ;
+      // le taureau attend (il gratte le sol) pendant ce temps
+      if (G.capeLost && torero.mode === 'stance') {
+        const c = cape.center(_wp), d = Math.hypot(c.x - torero.pos.x, c.z - torero.pos.z);
+        if (d < 1.1 || G.state !== 'play') { G.capeLost = false; hint(''); if (G.state === 'play') audio.whoosh(0.3); }
+        else {
+          hint('Ramasse ta cape : marche dessus');
+          if (!G.capeMsg) { G.capeMsg = true; feedback('Ta cape !', 'Va la ramasser', true); }
+          if (bull.state === 'prepare') bull.t = Math.min(bull.t, 0.3);
+        }
+      }
+      cape.pinWeight = down || G.capeLost ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
       cape.capsules = [...torero.capsules(), ...(bull.root.visible ? bull.capsules() : [])];
       updateRings(dt);
       cape.update(dt, torero.handL, torero.handR, time);
@@ -869,7 +914,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       crowd.update(time, dt);
       audio.crowdLevel(Math.min(1, G.ovation / 100));
     }
-    dust.update(dt); petals.update(dt); mote.update(time);
+    dust.update(dt); petals.update(dt); mote.update(time); blood.update(dt);
     arena.update(time); arena.animateToril(dt);
     G.red = Math.max(0, G.red - rdt * 1.2);
     grade.uniforms.uRed.value = G.red; grade.uniforms.uTime.value = time;
@@ -901,6 +946,12 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       bull = new Bull(taureau, scene);
       cape = new Cape(scene, quality.high ? {} : { cols: 30, rows: 17 });
       applyLook(save.look);
+      // chute : bruit sourd, poussière, petite secousse
+      torero.rag.onImpact = (sp, p, part) => {
+        audio.thud(); dust.emit(p, Math.min(36, 8 + sp * 4), 0.6, 0.9, 1.3);
+        G.shake = Math.max(G.shake, Math.min(0.6, sp * 0.08));
+        if (part !== 'head' && G.wound) blood.splat(p.x + (Math.random() - 0.5) * 0.3, p.z + (Math.random() - 0.5) * 0.3, 0.12 + Math.random() * 0.1);
+      };
       torero.reset(V(-3, 0, 0), Math.PI / 2);
       torero.update(0, V(), arena.torilPos);
       cape.reset(torero.handL, torero.handR);
@@ -908,7 +959,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       renderer.compile(scene, camera);
       show('loading', false);
       toTitle();
-      window.__ole = { G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
+      window.__ole = { G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
     } catch (err) {
       $('loadTxt').textContent = 'Impossible de charger l’arène. Recharge la page.';
       console.error(err);
