@@ -86,11 +86,14 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const dist0 = Math.hypot(dx, dz);
     const lost = bullOff > 0.3; // taureau hors du cadre : la caméra le rattrape plus vite
     const freeze = !vu && bull.root.visible && ((bull.state === 'charge' && dist0 < 8) || (bull.state === 'runout' && bull.t < 0.9) || (dist0 < 3 && !lost));
-    // la souris a la main : le suivi automatique du taureau reprend 1,5 s après le dernier geste
-    // (0,6 s si le taureau, hors du cadre, se prépare à charger)
+    // c'est le joueur qui vise avec la souris (le torero se tourne avec la caméra).
+    // Sans souris (clavier seul, téléphone), la caméra suit le taureau toute seule ;
+    // avec la souris, elle n'aide que si le taureau, hors du cadre, s'apprête à charger.
     cam.manualT += dt;
-    const hold = bullOff > 0.4 && ['prepare', 'feint', 'charge', 'recover'].includes(bull.state) ? 0.6 : 1.5;
-    if (cam.manualT < hold) cam.yawV *= Math.max(0, 1 - dt * 8);
+    const danger = lost && ['prepare', 'feint', 'charge'].includes(bull.state);
+    const assist = vu || !cam.mouseUsed || danger;
+    const hold = danger ? 0.6 : 1.5;
+    if (cam.manualT < hold || !assist) cam.yawV *= Math.max(0, 1 - dt * 8);
     else if (dist0 > 1.5 && !freeze) {
       // la caméra ne tourne que si le taureau sort d'un cône de ±25° autour de l'axe de visée
       const want = Math.atan2(dx, dz);
@@ -270,7 +273,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       }
       return;
     }
-    if (!torero.pass(side)) return;
+    if (!torero.pass(side, Math.atan2(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z))) return;
     audio.whoosh(1);
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
@@ -763,11 +766,11 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (!mouseLocked()) { unlockedAt = performance.now(); if (live() && !paused) pause(true); }
   });
   const camLive = () => cam.mode === 'game' && ['play', 'vuelta', 'triumph', 'between'].includes(G.state) && !paused;
-  function turnCam(dx, dy) {
+  function turnCam(dx, dy, mouse = true) {
     cam.yaw -= dx * SENS;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * SENS * 0.8, -0.28, 0.55);
     // un petit tremblement de souris ne coupe pas le suivi automatique du taureau
-    if (Math.abs(dx) + Math.abs(dy) > 3) cam.manualT = 0;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { cam.manualT = 0; if (mouse) cam.mouseUsed = true; }
   }
   addEventListener('mousemove', e => {
     if (!camLive() || coarse) return;
@@ -781,7 +784,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   // téléphone : glisser le doigt sur l'arène (hors joystick et boutons) tourne la caméra
   const drag = { id: null, x: 0, y: 0 };
   $('c').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && camLive() && drag.id === null) { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; } });
-  $('c').addEventListener('pointermove', e => { if (e.pointerId === drag.id && camLive()) { turnCam((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4); drag.x = e.clientX; drag.y = e.clientY; } });
+  $('c').addEventListener('pointermove', e => { if (e.pointerId === drag.id && camLive()) { turnCam((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4, false); drag.x = e.clientX; drag.y = e.clientY; } });
   const dragEnd = e => { if (e.pointerId === drag.id) drag.id = null; };
   $('c').addEventListener('pointerup', dragEnd); $('c').addEventListener('pointercancel', dragEnd);
   $('c').addEventListener('contextmenu', e => e.preventDefault());
@@ -952,10 +955,14 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       const vu = G.state === 'vuelta';
       const mv = G.state === 'play' || vu ? readMove() : V();
       // tour d'honneur : le torero regarde là où il court
+      // en jeu, le torero se tourne là où regarde la caméra (caméra toujours dans son dos) ;
+      // sa tête, elle, suit le taureau
+      const camF = V(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
       const face = vu ? (mv.lengthSq() > 0.02 ? V().copy(torero.pos).addScaledVector(mv, 4) : null)
-        : bull.root.visible ? bull.pos : (G.state === 'play' ? arena.torilPos : null);
-      const bd = bull.root.visible ? Math.hypot(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z) : 99;
-      const lockFacing = !vu && bull.root.visible && (bd < 3 || (bull.state === 'runout' && bull.t < 0.9) || (bull.state === 'charge' && bull.lured));
+        : G.state === 'play' ? V().copy(torero.pos).addScaledVector(camF, 5)
+        : bull.root.visible ? bull.pos : null;
+      const lookAt = bull.root.visible ? bull.pos : null;
+      const lockFacing = false;
       // la passe suit la course du taureau : la cape reste devant les cornes
       if (torero.mode === 'pass' && torero.phase === 'sweep') {
         if (bull.state === 'charge' && bull.lured) {
@@ -965,7 +972,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         else torero.passDrive = null;
       }
       torero.sprint = sprinting(); torero.noCape = !!G.capeLost;
-      torero.update(dt, mv, face, { lockFacing, obstacles: bull.root.visible ? bull.capsules() : null, ringR: R - 0.3 });
+      torero.update(dt, mv, face, { lockFacing, lookAt, faceRate: G.state === 'play' ? 6 : 2.6, obstacles: bull.root.visible ? bull.capsules() : null, ringR: R - 0.3 });
       // le sang coule de la blessure : traînée en l'air, flaque au sol, quelques gouttes ensuite
       if (G.wound) {
         const wp = torero.woundPos(G.wound, _wp);

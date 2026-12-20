@@ -289,10 +289,11 @@ export class Torero {
   get vulnerable() { return this.invuln <= 0 && !['tossed', 'down', 'getup'].includes(this.mode); }
   get canMove() { return this.mode === 'stance' || this.mode === 'cite'; }
 
-  pass(side) {
+  // faceYaw : direction du taureau ; le torero s'y cale en un éclair au début de la passe
+  pass(side, faceYaw = null) {
     if (this.mode !== 'stance' && this.mode !== 'cite') return false;
     this.mode = 'pass'; this.t = 0; this.side = side; this.passU = 0; this.phase = 'sweep';
-    this.baseYaw = this.yaw; this.passDrive = null;
+    this.yaw0 = this.yaw; this.baseYaw = faceYaw ?? this.yaw; this.passDrive = null;
     this.vel.set(0, 0, 0);
     return true;
   }
@@ -397,7 +398,8 @@ export class Torero {
       if (this.phase === 'sweep') {
         const drive = this.passDrive != null ? this.passDrive : this.t / 0.8;
         this.passU = clamp(Math.max(this.passU, drive, this.t / 1.7), 0, 1);
-        this.yaw = this.baseYaw + this.side * 0.5 * ease(this.passU);
+        const al = Math.min(1, this.t / 0.14);
+        this.yaw = wrap(this.yaw0 + wrap(this.baseYaw - this.yaw0) * ease(al) + this.side * 0.5 * ease(this.passU));
         if (this.passU >= 1) { this.phase = 'remate'; this.t = 0; this.remateFrom = { ...this.pose }; }
       } else if (this.t > 0.6) { this.mode = 'stance'; this.t = 0; }
     }
@@ -421,7 +423,8 @@ export class Torero {
     if (faceTarget && !opts.lockFacing && (this.canMove || m === 'desplante' || m === 'dodge')) {
       const want = Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z);
       const d = wrap(want - this.yaw);
-      const step = clamp(d * Math.min(1, dt * 4), -2.6 * dt, 2.6 * dt);
+      const rate = opts.faceRate || 2.6;
+      const step = clamp(d * Math.min(1, dt * (rate > 3 ? 10 : 4)), -rate * dt, rate * dt);
       this.yaw = wrap(this.yaw + step);
       this.turnRate = step / Math.max(dt, 1e-4);
     }
@@ -473,13 +476,14 @@ export class Torero {
       rotWorld(this.b.spine, UP, -this.legYaw);
       // le buste anticipe la rotation des pieds vers le taureau
       let aim = 0;
+      const LT = opts.lookAt || faceTarget;
       if (faceTarget && this.canMove) aim = clamp(wrap(Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) - this.yaw), -0.5, 0.5) * 0.7;
       this.twist += (aim - this.twist) * Math.min(1, dt * 8);
       rotWorld(this.b.torso || this.b.spine, UP, P.twist + this.twist);
       rotWorld(this.b.spine || this.b.torso, left, P.lean);
       // la tête suit le taureau
       let hy = 0;
-      if (faceTarget && m !== 'desplante' && m !== 'triumph') hy = clamp(wrap(Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) - this.yaw - P.twist - this.twist), -0.8, 0.8) * 0.8;
+      if (LT && m !== 'desplante' && m !== 'triumph') hy = clamp(wrap(Math.atan2(LT.x - this.pos.x, LT.z - this.pos.z) - this.yaw - P.twist - this.twist), -0.8, 0.8) * 0.8;
       this.headYaw += (hy - this.headYaw) * Math.min(1, dt * 6);
       rotWorld(this.b.head, UP, this.headYaw);
       if (m === 'desplante' || m === 'triumph') rotWorld(this.b.head, left, -0.25 * ease(Math.min(1, this.t / 0.5)));
