@@ -1,5 +1,7 @@
 // Carrière : calendrier des corridas, caractères des taureaux, objets lancés par la foule, sauvegarde.
 
+import { MUTS } from './mutations.js';
+
 // ---- caractères des taureaux (ils changent la façon de jouer)
 export const TEMPERS = {
   noble: { label: 'Noble', desc: 'Charge droit et franchement', vmax: 0, prep: [1.9, 2.3], hook: 1.0, feint: 0, stubborn: false, rebound: 1 },
@@ -32,22 +34,68 @@ export const CORRIDAS = [
     bulls: ['brave', 'brave', 'brave'], speed: 2.4, intro: 'Trois taureaux braves. Seuls les grands toreros en sortent en triomphe.' },
 ];
 
-export function bullsOf(ci) {
-  const c = CORRIDAS[ci], r = rng(ci * 7919 + 17);
-  return c.bulls.map((t, i) => ({
-    temper: t,
-    name: NAMES[Math.floor(r() * NAMES.length)],
-    ranch: RANCHS[Math.floor(r() * RANCHS.length)],
-    kg: 460 + Math.round(r() * 120) + c.tier * 15,
-    coat: (ci + i) % 4,
-  }));
+// ---- mutations : tirage au sort (pondéré par la rareté), en respectant les groupes
+// (une seule forme de cornes, colosse OU sec, une seule robe rare…)
+const EXCL = { size: 'size', horn: 'horn', coat: 'coat' };
+function pickMut(r, have, { replace = false } = {}) {
+  const groups = new Set(have.map(k => MUTS[k].group));
+  const pool = Object.keys(MUTS).filter(k => {
+    const m = MUTS[k];
+    if (!m.w || have.includes(k)) return false;
+    if (groups.has(m.group) && !(replace && EXCL[m.group])) return false;
+    return true;
+  });
+  if (!pool.length) return null;
+  // remplacer une mutation déjà là est plus rare qu'en gagner une nouvelle
+  const w = k => MUTS[k].w * (groups.has(MUTS[k].group) ? 0.25 : 1);
+  let x = r() * pool.reduce((a, k) => a + w(k), 0);
+  for (const k of pool) { x -= w(k); if (x <= 0) return k; }
+  return pool[pool.length - 1];
 }
-// taureau du défi sans fin (manche n)
+// ajoute une mutation (remplace l'ancienne du même groupe exclusif)
+function addMut(list, k) { const g = MUTS[k].group; return [...list.filter(o => !(EXCL[g] && MUTS[o].group === g)), k]; }
+// poids et robe selon les mutations
+function dress(info) {
+  info.kg += info.muts.reduce((a, k) => a + (MUTS[k].kg || 0), 0);
+  const coat = info.muts.find(k => MUTS[k].coat); if (coat) info.coat = MUTS[coat].coat;
+  return info;
+}
+export const mutLabel = k => MUTS[k]?.label || k;
+
+// nombre de mutations par corrida (plus la corrida est prestigieuse, plus il y en a)
+const MUT_COUNT = { pueblo: [0, 0], novillada: [0, 1], vendimia: [1, 1], sanjuan: [1, 2], feria: [2, 2], leyenda: [2, 3] };
+
+// legend : vrai si le taureau légendaire n'a pas encore été rencontré dans cette carrière
+export function bullsOf(ci, legend = false) {
+  const c = CORRIDAS[ci], r = rng(ci * 7919 + 17), rm = rng(ci * 31337 + 5);
+  return c.bulls.map((t, i) => {
+    const info = {
+      temper: t,
+      name: NAMES[Math.floor(r() * NAMES.length)],
+      ranch: RANCHS[Math.floor(r() * RANCHS.length)],
+      kg: 460 + Math.round(r() * 120) + c.tier * 15,
+      coat: (ci + i) % 4, muts: [],
+    };
+    const [a, b] = MUT_COUNT[c.id] || [0, 0];
+    const n = a + Math.floor(rm() * (b - a + 1));
+    for (let k = 0; k < n; k++) { const m = pickMut(rm, info.muts); if (m) info.muts.push(m); }
+    if (legend && c.id === 'leyenda' && i === 2) {
+      return { temper: 'brave', name: 'Emperador', ranch: 'Sangre Antigua', kg: 720, coat: 0, muts: ['legende'], legend: true };
+    }
+    return dress(info);
+  });
+}
+// taureau du défi sans fin (manche n) : il garde les mutations des manches d'avant et en gagne une
 export function endlessBull(n) {
   const r = rng(n * 104729 + 3);
   const order = ['noble', 'vif', 'mefiant', 'tetu', 'brave'];
   const t = n <= 1 ? 'noble' : order[Math.min(order.length - 1, Math.floor(r() * Math.min(order.length, 1 + n)))];
-  return { temper: t, name: NAMES[Math.floor(r() * NAMES.length)], ranch: RANCHS[Math.floor(r() * RANCHS.length)], kg: 470 + Math.round(r() * 130), coat: (n - 1) % 4 };
+  let muts = [], fresh = null;
+  for (let k = 2; k <= n; k++) {
+    const m = pickMut(rng(k * 7177 + 11), muts, { replace: true });
+    fresh = m; if (m) muts = addMut(muts, m);
+  }
+  return dress({ temper: t, name: NAMES[Math.floor(r() * NAMES.length)], ranch: RANCHS[Math.floor(r() * RANCHS.length)], kg: 470 + Math.round(r() * 130), coat: (n - 1) % 4, muts, fresh });
 }
 
 // ---- objets lancés par la foule pendant le tour d'honneur

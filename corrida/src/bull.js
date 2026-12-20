@@ -1,6 +1,7 @@
 // Taureau : modèle « Bull » (Quaternius), IA de charge qui suit le leurre (la cape).
 import * as THREE from 'three';
 import { R } from './arena.js';
+import { Mutator, combine, COAT_EXTRA } from './mutations.js';
 
 const V = () => new THREE.Vector3();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -53,16 +54,47 @@ export class Bull {
     this.fwd = V();
     this.temper = { prep: [2, 2.3], hook: 1, feint: 0, stubborn: false, rebound: 1 };
     this.feinted = false;
+    // mutations : cornes refaites par le code, mesurées sur la pose de repos
+    this.baseLen = this.len; this.size = 1;
+    this.act.idle?.setEffectiveWeight(1); this.mixer.update(0);
+    this.mut = new Mutator(this);
+    this.setMutations([]);
   }
 
-  // caractère : temps de préparation, feintes, virage sur le torero, retour rapide
-  setTemper(t) { this.temper = t; this.prep = t.prep[0]; }
-  rollPrep() { const [a, b] = this.temper.prep; this.prep = a + Math.random() * (b - a); this.feinted = false; }
+  // applique une liste de mutations (apparence + réglages de jeu)
+  setMutations(keys = []) {
+    const { mod, look } = combine(keys);
+    this.muts = keys.slice(); this.mod = mod; this.chargeN = 0;
+    const mu = this.mut;
+    mu.reset();
+    mu.setBody({ scale: look.scale, slim: look.slim, morrillo: look.morrillo });
+    mu.setHorns(look.shape, { colors: look.colors, goldTip: look.goldTip, scale: look.hornScale, sides: look.sides });
+    mu.setScars(look.scars); mu.setEmberEyes(look.ember); mu.setSteam(look.steam);
+    this.size = look.scale;
+    this.len = this.baseLen * look.scale * (1 + 0.04 * look.slim);
+    this.prep = this.temper.prep[0] * mod.prep;
+  }
+  // distance tête-torero à laquelle la corne touche (dépend des cornes, et du côté pour le bizco)
+  goreR(T) {
+    let r = 0.85 + this.mod.reach;
+    if (this.mod.reachSide && T) {
+      const lx = Math.cos(this.yaw), lz = -Math.sin(this.yaw);
+      if ((T.x - this.pos.x) * lx + (T.z - this.pos.z) * lz < 0) r += this.mod.reachSide;
+    }
+    return r;
+  }
+  // vitesse max du moment (l'astifino se fatigue à chaque charge)
+  vmaxNow() { return this.vmax * Math.max(0.8, 1 - this.mod.tire * this.chargeN); }
+  startCharge(ctx) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; this.chargeN++; ctx.onCharge?.(); }
 
+  // caractère : temps de préparation, feintes, virage sur le torero, retour rapide
+  setTemper(t) { this.temper = t; this.prep = t.prep[0] * (this.mod?.prep || 1); }
+  rollPrep() { const [a, b] = this.temper.prep; this.prep = (a + Math.random() * (b - a)) * (this.mod?.prep || 1); this.feinted = false; }
+
+  // robe : un numéro (robes de base) ou un nom de robe rare (jabonero, berrendo, salpicado)
   setCoat(i) {
-    const c = COATS[i % COATS.length];
-    this.mats.Main?.color.set(c.main);
-    this.mats.Main_Light?.color.set(c.light);
+    const c = typeof i === 'string' && COAT_EXTRA[i] ? { name: i, ...COAT_EXTRA[i] } : COATS[(typeof i === 'number' ? i : 0) % COATS.length];
+    this.mut ? this.mut.setCoat(c) : (this.mats.Main?.color.set(c.main), this.mats.Main_Light?.color.set(c.light));
     this.coat = c;
   }
 
@@ -74,15 +106,16 @@ export class Bull {
   exit(to) { this.state = 'exit'; this.exitTo = to.clone(); this.t = 0; }
   lure(sideWorld) { if (this.state === 'charge' && !this.lured) { this.lured = true; this.lureSide.copy(sideWorld); this.nearFired = false; } }
 
-  head(out) { return out.copy(this.pos).addScaledVector(this.fwd, this.len * 0.46).setY(1.0); }
+  head(out) { return out.copy(this.pos).addScaledVector(this.fwd, this.len * 0.46).setY(1.0 * this.size); }
   capsules() {
-    const a = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.35).setY(1.0);
-    const b = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.42).setY(0.95);
-    const h = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.5).setY(1.35);
+    const k = this.size, kr = Math.pow(k, 0.85);
+    const a = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.35).setY(1.0 * k);
+    const b = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.42).setY(0.95 * k);
+    const h = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.5).setY(1.35 * k);
     // pattes : une capsule basse le long du corps
-    const la = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.3).setY(0.32);
-    const lb = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.36).setY(0.32);
-    return [{ a, b, r: 0.42 }, { a: b, b: h, r: 0.26 }, { a: la, b: lb, r: 0.2 }];
+    const la = V().copy(this.pos).addScaledVector(this.fwd, -this.len * 0.3).setY(0.32 * k);
+    const lb = V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.36).setY(0.32 * k);
+    return [{ a, b, r: 0.42 * kr }, { a: b, b: h, r: 0.26 * kr }, { a: la, b: lb, r: 0.2 * kr }];
   }
 
   steer(target, rate, dt) {
@@ -93,7 +126,7 @@ export class Bull {
   }
 
   update(dt, ctx) {
-    if (this.state === 'hidden') return;
+    if (this.state === 'hidden') { this.mut.update(dt); return; }
     this.t += dt;
     const T = ctx.torero.pos;
     this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -136,8 +169,8 @@ export class Bull {
         if (this.pawT <= 0) { this.pawT = 0.55; ctx.onPaw?.(V().copy(this.pos).addScaledVector(this.fwd, this.len * 0.3)); }
         if (this.t > this.prep) {
           // le méfiant fait parfois une fausse charge avant la vraie
-          if (!this.feinted && Math.random() < this.temper.feint) { this.feinted = true; this.state = 'feint'; this.t = 0; ctx.onFeint?.(); }
-          else { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); }
+          if (!this.feinted && Math.random() < Math.min(0.85, this.temper.feint + this.mod.feint)) { this.feinted = true; this.state = 'feint'; this.t = 0; ctx.onFeint?.(); }
+          else this.startCharge(ctx);
         }
         break;
       }
@@ -146,20 +179,20 @@ export class Bull {
         anim = this.t < 0.55 ? 'gallop' : 'low';
         this.speed = this.t < 0.55 ? Math.min(6, this.speed + 12 * dt) : Math.max(0, this.speed - 16 * dt);
         this.steer(T, 1.2, dt);
-        if (D < 3.2) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; ctx.onCharge?.(); break; }
+        if (D < 3.2) { this.startCharge(ctx); break; }
         if (this.t > 1.0 && this.speed < 0.2) { this.state = 'prepare'; this.t = this.prep * 0.45; }
         break;
       }
       case 'charge': {
         anim = 'gallop';
-        this.speed = Math.min(this.vmax, this.speed + 10 * dt);
+        this.speed = Math.min(this.vmaxNow(), this.speed + 10 * this.mod.accel * dt);
         if (this.lured) {
-          const tgt = V().copy(T).addScaledVector(this.lureSide, 1.75).addScaledVector(this.fwd, 4);
-          this.steer(tgt, 3.6, dt);
+          const tgt = V().copy(T).addScaledVector(this.lureSide, 1.75 + this.mod.reach * 0.8 + (this.size - 1) * 0.8).addScaledVector(this.fwd, 4);
+          this.steer(tgt, 3.6 * this.mod.steer, dt);
           if (!this.nearFired && D < 2.0) { this.nearFired = true; ctx.onNear?.(); }
         } else {
-          this.steer(V().copy(T).addScaledVector(V().subVectors(T, this.pos).normalize(), 0.4), 1.15 * this.temper.hook, dt);
-          if (D < 0.85 && ctx.torero.vulnerable) {
+          this.steer(V().copy(T).addScaledVector(V().subVectors(T, this.pos).normalize(), 0.4), 1.15 * this.temper.hook * this.mod.steer * this.mod.straight, dt);
+          if (D < this.goreR(T) && ctx.torero.vulnerable) {
             this.act.attack?.reset().setEffectiveWeight(1).play(); this.attackT = 0.6;
             ctx.onGore?.(this.fwd.clone());
             this.state = 'runout'; this.t = 0; break;
@@ -213,5 +246,7 @@ export class Bull {
     if (this.act.gallop) this.act.gallop.timeScale = THREE.MathUtils.clamp(this.speed / 8, 0.7, 1.5);
     if (this.act.walk) this.act.walk.timeScale = THREE.MathUtils.clamp(this.speed / 1.2, 0.6, 1.4);
     this.mixer.update(dt);
+    this.mut.applyBones();
+    this.mut.update(dt);
   }
 }

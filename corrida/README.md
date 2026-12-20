@@ -35,8 +35,9 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/crowd.js` | Foule (modèles figés dans une pose, répétés en instances) et mouchoirs |
 | `src/torero.js` | Torero : habit de lumière procédural, montera, bras en IK qui tiennent la cape |
 | `src/cape.js` | Cape en tissu simulé (Verlet, vent, collisions avec le torero et le taureau) |
-| `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères |
-| `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, objets, sauvegarde |
+| `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères, effets des mutations (portée des cornes, taille, vitesse) |
+| `src/mutations.js` | Mutations : liste et effets, cornes générées par le code, silhouette, robes à motifs, cicatrices, yeux de braise, vapeur animée |
+| `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, tirage des mutations (carrière, défi sans fin, taureau légendaire), objets, sauvegarde |
 | `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
 | `src/ragdoll.js` | Poupée physique de la cogida : 16 articulations (Verlet), contraintes d'os et de butées, le squelette suit les points |
 | `src/blood.js` | Sang : gouttes, taches sur le sable, flaques (désactivable dans le menu Pause) |

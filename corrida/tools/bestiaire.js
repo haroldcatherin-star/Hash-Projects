@@ -104,13 +104,13 @@ const SHOTS = {
       const pose = bull.act[v.pose || 'idle'];
       for (const a of Object.values(bull.act)) a.setEffectiveWeight(0);
       pose.setEffectiveWeight(1); bull.mixer.update(0.6);
-      const mu = new Mutator(bull);
+      const mu = bull.mut;
       if (v.coat) mu.setCoat(coat(v.coat));
       mu.setBody(v.body || {});
       mu.setHorns(v.horns || 'classique', { colors: v.colors, goldTip: v.goldTip, scale: v.hornScale || 1, sides: v.sides });
       mu.setScars(!!v.scars); window._bad = mu.bad || 0; window._frame = JSON.stringify(mu.frame);
       if (v.ember) mu.setEmberEyes(true);
-      if (v.steam) mu.setSteam(true);
+      if (v.steam) mu.steamPreview();
       renderer.render(scene, camera);
       const fig = document.createElement('figure');
       fig.innerHTML = `<img src="${renderer.domElement.toDataURL('image/jpeg', 0.92)}" alt=""><figcaption><b>${v.name}</b><i>${v.tag}</i><span>${v.fx}</span></figcaption>`;

@@ -8,7 +8,8 @@ import { Torero } from './torero.js';
 import { Bull } from './bull.js';
 import { Dust, motes, Petals, makeComposer } from './fx.js';
 import { Audio } from './audio.js';
-import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave } from './career.js';
+import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave, mutLabel } from './career.js';
+import { MUTS } from './mutations.js';
 import { Throwables } from './collect.js';
 import { Blood } from './blood.js';
 import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, randomApodo } from './wardrobe.js';
@@ -231,7 +232,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   function applyBull(info) {
     const t = TEMPERS[info.temper];
     const base = G.mode === 'career' ? 8.6 + CORRIDAS[G.ci].speed : Math.min(13, 8.6 + (G.round - 1) * 0.9);
-    bull.vmax = Math.min(14.5, base + t.vmax);
+    bull.setMutations(info.muts || []);
+    bull.vmax = Math.min(15, (base + t.vmax) * bull.mod.vmax);
     bull.setTemper(t);
     bull.setCoat(info.coat);
   }
@@ -254,7 +256,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     audio.whoosh(1);
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
-    const tti = (D - 0.85) / Math.max(bull.speed, 4);
+    const tti = (D - bull.goreR(torero.pos)) / Math.max(bull.speed, 4);
     if (tti > WIN[0]) { G.pending = 0; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
     G.pending = tti <= WIN[2] ? 3 : tti <= WIN[1] ? 2 : 1;
     G.passA0 = Math.max(0.5, V().subVectors(torero.pos, head).dot(bull.fwd));
@@ -315,9 +317,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       hint('');
       if (lured && G.pending) {
         const q = G.pending; G.pending = 0;
-        const close = lat < 1.45;
+        const close = lat < 1.45 + bull.mod.reach + (bull.size - 1) * 0.8;
         G.combo++; G.passes++; if (q === 3) G.oles++;
-        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 : 1) * mult());
+        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult());
         G.score += pts;
         G.ovation += [0, 9, 15, 24][q] + (close ? 3 : 0);
         G.desplante = false;
@@ -333,7 +335,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     onGore(dir) {
       G.pending = 0;
       // la corne frappe : jet de sang, la poupée physique s'envole
-      const w = torero.gore(dir, 0.95 + Math.min(0.25, bull.speed / 40));
+      const w = torero.gore(dir, Math.min(1.5, (0.95 + Math.min(0.25, bull.speed / 40)) * bull.mod.power));
       G.wound = w; G.bleed = 1; G.pooled = false; G.capeLost = true; G.capeMsg = false;
       // caméra de côté qui suit la chute (du côté où elle se trouve déjà)
       const td = torero.tossDir, sdv = V(-td.z, 0, td.x);
@@ -362,7 +364,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   }
   function meetBull(info) {
     const k = info.name + '|' + info.ranch;
-    if (!save.bullsMet.some(b => b.k === k)) save.bullsMet.push({ k, name: info.name, ranch: info.ranch, temper: info.temper, coat: info.coat, kg: info.kg });
+    if (!save.bullsMet.some(b => b.k === k)) save.bullsMet.push({ k, name: info.name, ranch: info.ranch, temper: info.temper, coat: info.coat, kg: info.kg, muts: info.muts || [] });
   }
   function endBull(res) {
     G.state = 'triumph'; hint(''); G.buffer = null;
@@ -449,8 +451,14 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     applyBull(G.info);
     arena.setToril(true);
     audio.clarin('call');
-    const t = TEMPERS[G.info.temper];
-    banner(G.info.name, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}`, 3);
+    const t = TEMPERS[G.info.temper], mu = (G.info.muts || []).filter(k => k !== 'legende');
+    if (G.info.legend) {
+      banner(`${G.info.name}, le légendaire`, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}`, 3.6);
+      later(3.2, () => feedback('Taureau légendaire !', MUTS.legende.desc));
+      save.legendMet = true; writeSave(save);
+    } else banner(G.info.name, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}${mu.length ? ' · ' + mu.slice(-3).map(mutLabel).join(', ') + (mu.length > 3 ? ` +${mu.length - 3}` : '') : ''}`, 3);
+    // défi sans fin : annonce la nouvelle mutation de la manche
+    if (G.mode === 'endless' && G.info.fresh) later(3.1, () => feedback(`Mutation : ${mutLabel(G.info.fresh)} !`, MUTS[G.info.fresh].desc));
     later(1.6, () => {
       const aim = V().copy(torero.pos).add(V(2.5, 0, 5));
       bull.enter(arena.torilPos.clone(), aim);
@@ -463,7 +471,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   function startGame(mode = 'endless', ci = 0) {
     audio.start();
     Object.assign(G, {
-      mode, ci, bulls: mode === 'career' ? bullsOf(ci) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
+      mode, ci, bulls: mode === 'career' ? bullsOf(ci, !save.legendMet) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
       state: 'play', score: 0, hearts: 3, round: 1, combo: 0, ovation: 0, passes: 0, oles: 0, pending: 0, desplante: false, charges: 0,
     });
     timers.length = 0;
@@ -671,12 +679,12 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     $('coll').innerHTML = Object.keys(ITEMS).map(k => `<span title="${ITEMS[k].plural}">${icon(k)}${save.items[k] || 0}</span>`).join('');
     $('clist').innerHTML = CORRIDAS.map((c, i) => {
       const locked = i >= save.unlocked, b = save.best[c.id];
-      const bulls = bullsOf(i);
+      const bulls = bullsOf(i, !save.legendMet);
       return `<button class="poster${locked ? ' locked' : ''}" data-i="${i}"${locked ? ' disabled' : ''}>
         <span class="pm">${c.month} · ${c.place}</span>
         <span class="pn">${c.name}</span>
         <span class="pi">${locked ? 'Termine la corrida précédente pour l’ouvrir.' : c.intro}</span>
-        <span class="pb">${bulls.map(x => `<i class="t-${x.temper}">${TEMPERS[x.temper].label}</i>`).join('')}</span>
+        <span class="pb">${bulls.map(x => `<i class="t-${x.temper}${x.legend ? ' legend' : ''}"${x.muts.length ? ` title="${x.muts.map(mutLabel).join(', ')}"` : ''}>${x.legend ? '★ ' : ''}${TEMPERS[x.temper].label}${!x.legend && x.muts.length ? ` <b>✦${x.muts.length}</b>` : ''}</i>`).join('')}</span>
         <span class="pf"><span>Cachet ${fmt(c.fee)} pesetas</span><span class="ps" aria-label="${b ? b.tri : 0} triomphe(s) sur 3">${[0, 1, 2].map(k => icon('rose', b && k < b.tri ? '' : 'off')).join('')}</span></span>
       </button>`;
     }).join('');
@@ -865,7 +873,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const v = Math.max(bull.speed, 4), head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
     [WIN[1], WIN[2]].forEach((w, i) => {
-      const rad = 0.85 + v * w, ring = rings[i];
+      const rad = bull.goreR(torero.pos) + v * w, ring = rings[i];
       ring.position.set(torero.pos.x, 0.03, torero.pos.z);
       ring.scale.setScalar(rad);
       const inside = D <= rad;
