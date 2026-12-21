@@ -106,7 +106,9 @@ export function buildCrowd(scene, gltfs, quality) {
     for (let i = 0; i < n; i++) {
       if (rnd() < 0.14) continue;
       const a = (i / n) * Math.PI * 2 + (k % 2) * 0.5 * (Math.PI * 2 / n);
-      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.09 && k < 2) continue; // au-dessus du toril
+      const aa = Math.atan2(Math.sin(a), Math.cos(a));
+      if (Math.abs(aa) < 0.09 && k < 2) continue; // au-dessus du toril
+      if (Math.PI - Math.abs(aa) < 0.11 && k >= 7) continue; // loge du président
       const x = Math.cos(a) * (r + (rnd() - 0.5) * 0.15), z = Math.sin(a) * (r + (rnd() - 0.5) * 0.15);
       const yaw = Math.atan2(-x, -z) + (rnd() - 0.5) * 0.5;
       const s = 0.92 + rnd() * 0.16;

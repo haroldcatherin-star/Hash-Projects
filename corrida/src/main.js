@@ -10,6 +10,7 @@ import { Dust, motes, Petals, makeComposer } from './fx.js';
 import { Audio } from './audio.js';
 import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave, mutLabel } from './career.js';
 import { MUTS } from './mutations.js';
+import { buildPalco, judge, trophyTitle, trophyShort, sevLabel } from './presidency.js';
 import { Throwables } from './collect.js';
 import { Blood } from './blood.js';
 import { loadPhysics, physicsReady } from './physrag.js';
@@ -43,6 +44,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   };
   const texLoader = new THREE.TextureLoader(manager);
   const arena = buildArena(scene, renderer, texLoader, quality);
+  const palco = buildPalco(scene);
   const dust = new Dust(scene);
   const blood = new Blood(scene, quality.high ? {} : { maxDrops: 240, maxSplats: 150 });
   const mote = motes(scene);
@@ -181,6 +183,15 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       _p.set(T.x + Math.sin(a) * 5.2, 1.6 + Math.sin(cam.t * 0.4) * 0.3, T.z + Math.cos(a) * 5.2); _l.set(T.x, 1.35, T.z);
       cam.pos.lerp(_p, 1 - Math.exp(-dt * 3)); cam.look.lerp(_l, 1 - Math.exp(-dt * 4));
       fov = 42;
+    } else if (cam.mode === 'palco') {
+      // plan serré sur la loge du président
+      cam.t += dt;
+      const F = palco.focus, n = V(-F.x, 0, -F.z).normalize(), sd = V(-n.z, 0, n.x);
+      _p.copy(F).addScaledVector(n, 13 - cam.t * 0.5).addScaledVector(sd, 1.6).setY(F.y - 3.2);
+      _l.copy(F).setY(F.y + 0.1);
+      if (cam.t < dt * 1.5) { cam.pos.copy(_p); cam.look.copy(_l); cam.fov = 24; }
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 6)); cam.look.lerp(_l, 1 - Math.exp(-dt * 6));
+      fov = 24;
     } else if (cam.mode === 'wardrobe') {
       // vitrine : la caméra tourne doucement autour du torero (ou suit le doigt)
       if (!cam.drag) cam.wa += dt * 0.16;
@@ -285,7 +296,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
     const tti = (D - bull.goreR(torero.pos)) / Math.max(bull.speed, 4);
-    if (tti > WIN[0]) { G.pending = 0; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
+    if (tti > WIN[0]) { G.pending = 0; G.bs.miss++; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
     G.pending = tti <= WIN[2] ? 3 : tti <= WIN[1] ? 2 : 1;
     // le taureau apprend : plus la faena dure, plus il risque de voir l'homme derrière une cape mal placée
     if (Math.random() < bull.sense * [0, 0.6, 0.25, 0.08][G.pending]) {
@@ -310,7 +321,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (G.combo < 2) { feedback('Pas encore', 'Enchaîne 2 passes avant de saluer', true); return; }
     if (!far || G.desplante) return;
     if (!torero.desplante()) return;
-    G.desplante = true;
+    G.desplante = true; G.bs.desp++;
     const pts = 150 * mult();
     G.score += pts; G.ovation += 10;
     crowd.cheer(0.8, 2.5); audio.cheer(1, 3);
@@ -334,7 +345,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     onFeint() { audio.snort(); dust.emit(bull.pos, 10, 0.3, 0.8, 0.9); if (!G.feintHint) { G.feintHint = true; hint('Fausse charge ! Attends la vraie'); } },
     onPaw(p) { dust.emit(p, 8, 0.25, 0.7, 0.8); if (Math.random() < 0.5) audio.snort(); },
     onCharge() {
-      G.charges++; audio.snort(); G.dodgeSlow = false;
+      G.charges++; G.bs.charges++; audio.snort(); G.dodgeSlow = false;
       if (bull.sense > 0.3 && !G.senseMsg && !G.capeLost) { G.senseMsg = true; later(0.1, () => feedback('Il apprend…', 'Termine ta faena avant qu’il devienne trop malin', true)); }
       if (G.capeLost) hint(coarse ? 'Il charge ! Esquive au dernier moment' : 'Il charge ! ESPACE au dernier moment');
       else if (G.round === 1 && G.charges < 4 && (G.mode === 'endless' || G.ci === 0)) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ quand il entre dans le cercle doré' : 'Il charge ! J / L (ou clic) quand il entre dans le cercle doré');
@@ -360,6 +371,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         const close = lat < 1.45 + bull.mod.reach + (bull.size - 1) * 0.8;
         G.combo++; G.passes++; if (q === 3) G.oles++;
         const chic = G.passKind === 'chic';
+        const bs = G.bs; bs.passes++; bs.q += q; if (q === 3) bs.ole++; if (chic) bs.chic++; bs.bestCombo = Math.max(bs.bestCombo, G.combo);
         const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult() * (G.diff === 'aficionado' ? 1.25 : 1) * (chic ? 1.5 : 1));
         G.score += pts;
         G.ovation += [0, 9, 15, 24][q] + (close ? 3 : 0);
@@ -371,9 +383,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         checkTriumph();
       } else if (!lured && G.capeLost) {
         // esquive sans cape : la foule adore
-        G.ovation += 6; G.score += 150; feedback('¡Quiebro!', '+150 · cours chercher ta cape'); audio.cheer(0.8, 2); crowd.cheer(0.6, 1.6);
+        G.bs.quiebros++; G.ovation += 6; G.score += 150; feedback('¡Quiebro!', '+150 · cours chercher ta cape'); audio.cheer(0.8, 2); crowd.cheer(0.6, 1.6);
       } else if (!lured) {
-        G.combo = 0; feedback('Esquivé', 'La foule siffle un peu', true); G.ovation = Math.max(0, G.ovation - 4);
+        G.combo = 0; G.bs.miss++; feedback('Esquivé', 'La foule siffle un peu', true); G.ovation = Math.max(0, G.ovation - 4);
       }
     },
     onGore(dir) {
@@ -389,7 +401,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       const wp = torero.woundPos(w, V());
       blood.burst(wp, V().copy(dir).setY(0.9), 70, 5.5, 0.5);
       blood.burst(wp, V(0, 1, 0), 25, 3, 0.8);
-      G.hearts--; G.combo = 0; G.ovation = Math.max(0, G.ovation - 18);
+      G.hearts--; G.combo = 0; G.ovation = Math.max(0, G.ovation - 18); G.bs.cogidas++;
       G.shake = 1; G.red = 1;
       audio.thud(); audio.gasp();
       slowmo(0.35, 0.7);
@@ -406,38 +418,70 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     G.ovation = 100;
     endBull('triumph');
   }
+  const sevNow = () => G.mode === 'career' ? CORRIDAS[G.ci].sev : Math.min(1, (G.round - 1) * 0.12);
+  const freshStats = () => ({ passes: 0, q: 0, ole: 0, bestCombo: 0, chic: 0, quiebros: 0, desp: 0, cogidas: 0, miss: 0, charges: 0 });
   function meetBull(info) {
     const k = info.name + '|' + info.ranch;
     if (!save.bullsMet.some(b => b.k === k)) save.bullsMet.push({ k, name: info.name, ranch: info.ranch, temper: info.temper, coat: info.coat, kg: info.kg, muts: info.muts || [] });
   }
   function endBull(res) {
     G.state = 'triumph'; hint(''); G.buffer = null;
-    G.results.push({ info: G.info, res });
+    const j = judge({ st: G.bs, ovation: G.ovation, res, sev: sevNow(), avisos: G.avisos, info: G.info });
+    G.results.push({ info: G.info, res, j, st: { ...G.bs } });
+    G.ears = (G.ears || 0) + j.ears + (j.rabo ? 1 : 0);
     meetBull(G.info);
-    const R0 = RESULTS[res];
-    if (res === 'triumph') {
-      later(1.2, () => {
+    if (j.orange) pardon(G.info);
+    const R0 = RESULTS[res], title = trophyTitle(j);
+    G.score += j.ears * 600 * G.round + (j.rabo ? 1500 : 0) + (j.blue ? 300 : 0) + (j.orange ? 2500 : 0);
+    bull.exit(arena.torilPos); arena.setToril(true);
+    // la foule agite ses mouchoirs blancs pour demander les trophées, puis le président tranche
+    const petition = res === 'triumph' || res === 'ovation' || j.flags.length > 0;
+    const t0 = petition ? 3.0 : 0;
+    if (petition) {
+      crowd.wave(true); crowd.cheer(0.7, 3); audio.cheer(0.8, 3);
+      banner('La foule réclame', 'Les mouchoirs blancs s’agitent vers la présidence…', 1.4);
+      later(1.1, () => {
+        palco.show(j.flags.length ? j.flags : [], 5);
+        if (!reduced) { cam.mode = 'palco'; cam.t = 0; bars(true); }
+        if (!j.flags.length) audio.gasp();
+        if (j.ears) audio.clarin('call');
+      });
+      later(2.0, () => {
+        const sub = [`Note ${j.note.toFixed(1)}/10`, j.blue ? 'mouchoir bleu : honneur au taureau' : '', j.orange ? `${G.info.name} retourne vivant à l’élevage` : ''].filter(Boolean).join(' · ');
+        if (title) banner(title, sub, 3.2);
+        else banner(j.refused ? 'Le président refuse' : G.avisos >= 3 ? 'Troisième avis' : R0.label, j.refused ? `${sub} · la foule siffle la présidence` : sub, 3);
+        if (j.refused) crowd.cheer(0.4, 2);
+      });
+    }
+    later(t0, () => {
+      if (res === 'triumph' || j.ears) {
         const T = torero.pos;
-        bull.exit(arena.torilPos); arena.setToril(true);
         torero.triumph();
         crowd.wave(true); crowd.cheer(1, 7);
-        petals.burst(T, 240);
+        petals.burst(T, 120 + 80 * j.ears);
         audio.clarin('triumph'); audio.cheer(1.2, 5);
         cam.mode = 'triumph'; cam.t = 0; cam.yaw = Math.atan2(cam.pos.x - T.x, cam.pos.z - T.z);
         bars(true);
-        banner('¡Triunfo!', `${G.info.name} · ${R0.sub}`, 3.6);
+        if (!petition) banner('¡Triunfo!', `${G.info.name} · ${R0.sub}`, 3.6);
         G.score += 1000 * G.round;
-      });
-      later(5.0, () => { bars(false); startVuelta(res); });
-    } else {
-      bull.exit(arena.torilPos); arena.setToril(true);
-      banner(R0.label, `${G.info.name} · ${R0.sub}`, 2.8);
-      if (res === 'silence') { audio.clarin('fail'); later(3.4, nextBull); }
-      else {
-        crowd.cheer(res === 'ovation' ? 0.8 : 0.5, 3); audio.cheer(res === 'ovation' ? 1 : 0.6, 3);
-        later(2.6, () => startVuelta(res));
+        later(3.8, () => { bars(false); startVuelta(res, j); });
+      } else {
+        if (cam.mode === 'palco') cam.mode = 'game';
+        bars(false);
+        if (!petition) banner(R0.label, `${G.info.name} · ${R0.sub} · note ${j.note.toFixed(1)}/10`, 2.8);
+        if (res === 'silence') { audio.clarin('fail'); later(3.4, nextBull); }
+        else {
+          crowd.cheer(res === 'ovation' ? 0.8 : 0.5, 3); audio.cheer(res === 'ovation' ? 1 : 0.6, 3);
+          later(2.6, () => startVuelta(res, j));
+        }
       }
-    }
+    });
+  }
+  // taureau gracié : il rentre à l'élevage (il servira d'étalon)
+  function pardon(info) {
+    save.indultos = save.indultos || [];
+    if (!save.indultos.some(b => b.name === info.name && b.ranch === info.ranch)) save.indultos.push({ name: info.name, ranch: info.ranch, temper: info.temper, coat: info.coat, kg: info.kg, muts: info.muts || [] });
+    writeSave(save);
   }
   function pickItem(res) {
     const r = Math.random();
@@ -446,19 +490,20 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     return r < 0.48 ? 'rose' : r < 0.65 ? 'panuelo' : r < 0.81 ? 'abanico' : r < 0.98 ? 'sombrero' : 'clavel';
   }
   // tour d'honneur : la foule lance des objets, le torero court les ramasser
-  function startVuelta(res) {
-    const R0 = RESULTS[res];
-    G.state = 'vuelta'; G.vueltaT = R0.vuelta; G.vueltaMax = R0.vuelta;
+  function startVuelta(res, j) {
+    const R0 = RESULTS[res], ears = j ? j.ears + (j.rabo ? 1 : 0) : 0;
+    const dur = Math.max(R0.vuelta, ears ? 9 + ears * 3 : 0);
+    G.state = 'vuelta'; G.vueltaT = dur; G.vueltaMax = dur;
     torero.mode = 'stance'; torero.t = 0;
     cam.mode = 'game'; cam.yawV = 0;
     crowd.wave(true); crowd.cheer(0.7, R0.vuelta);
     hint(coarse ? 'Tour d’honneur : ramasse ce que la foule te lance !' : 'Tour d’honneur : cours (Maj) ramasser ce que la foule te lance !');
-    const n = R0.throw, span = Math.min(4.5, R0.vuelta * 0.45);
+    const n = R0.throw + ears * 5, span = Math.min(4.5, dur * 0.45);
     G.toThrow = n;
     for (let i = 0; i < n; i++) later(0.3 + i * (span / n) + Math.random() * 0.2, () => {
       if (G.state !== 'vuelta') return;
       G.toThrow--;
-      throwables.throw(pickItem(res), torero.pos);
+      throwables.throw(pickItem(ears >= 2 ? 'triumph' : ears ? 'ovation' : res), torero.pos);
     });
     show('vuelta', true); vueltaHud();
   }
@@ -491,7 +536,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   }
   function startBull() {
     G.info = G.mode === 'career' ? G.bulls[G.round - 1] : endlessBull(G.round);
-    G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0; G.capeLost = false;
+    G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0; G.capeLost = false; G.bs = freshStats();
     applyBull(G.info);
     arena.setToril(true);
     audio.clarin('call');
@@ -516,6 +561,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     audio.start();
     Object.assign(G, {
       mode, ci, bulls: mode === 'career' ? bullsOf(ci, !save.legendMet) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
+      ears: 0, bs: freshStats(),
       state: 'play', score: 0, hearts: 3, round: 1, combo: 0, ovation: 0, passes: 0, oles: 0, pending: 0, desplante: false, charges: 0,
       diff: save.diff === 'aficionado' ? 'aficionado' : 'novice',
     });
@@ -538,7 +584,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (!coarse) later(mode === 'career' ? 3 : 1.2, () => { if (G.state === 'play' && !hintTxt) { hint('Bouge la souris pour tourner la caméra · molette : zoom'); later(4, () => { if (hintTxt.startsWith('Bouge la souris')) hint(''); }); } });
     if (mode === 'career') {
       const c = CORRIDAS[ci];
-      banner(c.name, `${save.apodo} · ${c.place}`, 2.2);
+      banner(c.name, `${save.apodo} · ${c.place} · présidence ${sevLabel(c.sev)}`, 2.4);
       later(2.5, startBull);
     } else startBull();
   }
@@ -553,8 +599,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const c = CORRIDAS[G.ci];
     if (failed && G.info && G.results.length < G.round) { G.results.push({ info: G.info, res: 'cogida' }); meetBull(G.info); }
     const fee = failed ? Math.round(c.fee / 2) : c.fee, pts = Math.round(G.score / 20), obj = itemsValue(G.got);
-    const total = fee + pts + obj;
-    const tri = G.results.filter(r => r.res === 'triumph').length;
+    const ears = G.ears || 0, trophies = Math.round(ears * c.fee * 0.3);
+    const total = fee + pts + obj + trophies;
+    const tri = G.results.filter(r => r.res === 'triumph').length, grande = !failed && ears >= 2;
     const before = save.unlocked;
     save.money += total; bankItems();
     save.corridas++; save.triumphs += tri; save.record = Math.max(save.record, G.score); G.best = save.record;
@@ -566,19 +613,23 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (failed) { cam.mode = 'over'; cam.t = 0; audio.clarin('fail'); bull.exit(arena.torilPos); arena.setToril(true); }
     else {
       const T = torero.pos;
-      if (tri) { torero.triumph(); crowd.wave(true); crowd.cheer(1, 5); audio.clarin('triumph'); if (tri === 3) petals.burst(T, 260); }
+      if (tri || ears) { torero.triumph(); crowd.wave(true); crowd.cheer(1, 5); audio.clarin('triumph'); if (grande) petals.burst(T, 260); }
       cam.mode = 'triumph'; cam.t = 0; cam.yaw = Math.atan2(cam.pos.x - T.x, cam.pos.z - T.z);
     }
     later(1.5, () => {
-      $('resTitle').textContent = failed ? 'À l’infirmerie' : tri === 3 ? 'Sortie par la grande porte !' : tri ? 'Belle corrida' : 'Corrida terminée';
+      $('resTitle').textContent = failed ? 'À l’infirmerie' : grande ? 'Sortie par la grande porte !' : ears || tri ? 'Belle corrida' : 'Corrida terminée';
       $('resPlace').textContent = `${save.apodo} · ${c.name} · ${c.place}`;
       $('resBulls').innerHTML = G.results.map(r => {
-        const R0 = RESULTS[r.res];
-        return `<li><span><b>${r.info.name}</b> <small>${TEMPERS[r.info.temper].label} · ${r.info.kg} kg</small></span><em class="r${R0.rank}">${R0.label}</em></li>`;
+        const R0 = RESULTS[r.res], j = r.j;
+        const tro = j ? (j.orange ? 'Indulto' : trophyShort(j)) : '';
+        const head = `<span><b>${r.info.name}</b> <small>${TEMPERS[r.info.temper].label} · ${r.info.kg} kg</small></span><em class="r${tro ? 3 : R0.rank}">${tro || R0.label}${j ? ` <i class="nt">${j.note.toFixed(1)}</i>` : ''}</em>`;
+        const flags = j ? j.flags.map(f => `<i class="pz ${f}" title="mouchoir"></i>`).join('') : '';
+        const det = j && r.res !== 'cogida' ? `<div class="jd">${flags}${j.notes.length ? j.notes.join(' · ') : 'faena sans relief'}</div>` : '';
+        return `<li>${head}${det}</li>`;
       }).join('');
       const items = Object.keys(ITEMS).filter(k => G.got[k]);
       $('resItems').innerHTML = items.length ? items.map(k => `<span>${icon(k)} ${G.got[k]} ${G.got[k] > 1 ? ITEMS[k].plural.toLowerCase() : ITEMS[k].label.toLowerCase()}</span>`).join('') : '<span class="none">Aucun objet ramassé</span>';
-      $('resMoney').innerHTML = `<li><span>Cachet${failed ? ' (moitié)' : ''}</span><b>${fmt(fee)}</b></li><li><span>Points (${fmt(G.score)})</span><b>${fmt(pts)}</b></li><li><span>Objets</span><b>${fmt(obj)}</b></li><li class="tot"><span>Total</span><b>+${fmt(total)} pesetas</b></li>`;
+      $('resMoney').innerHTML = `<li><span>Cachet${failed ? ' (moitié)' : ''}</span><b>${fmt(fee)}</b></li><li><span>Points (${fmt(G.score)})</span><b>${fmt(pts)}</b></li><li><span>Objets</span><b>${fmt(obj)}</b></li>${trophies ? `<li><span>Trophées (${ears} oreille${ears > 1 ? 's' : ''})</span><b>${fmt(trophies)}</b></li>` : ''}<li class="tot"><span>Total</span><b>+${fmt(total)} pesetas</b></li>`;
       $('resUnlock').textContent = save.unlocked > before ? `Nouvelle corrida débloquée : ${CORRIDAS[save.unlocked - 1].name}` : failed ? 'Termine les 3 taureaux pour débloquer la corrida suivante.' : '';
       show('results', true); show('hud', false); show('touch', false); show('pauseBtn', false);
       $('resNext').focus();
@@ -1050,11 +1101,16 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       // faena chronométrée (carrière) : deux avis, puis le taureau rentre
       if (G.state === 'play' && G.mode === 'career' && bull.root.visible && bull.state !== 'enter') {
         G.faenaT += dt;
-        if (G.avisos === 0 && G.faenaT > AVISO1) { G.avisos = 1; audio.clarin('call'); banner('Premier avis', `Encore ${FAENA - AVISO1} secondes`, 2); }
-        if (G.avisos === 1 && G.faenaT > AVISO2) { G.avisos = 2; audio.clarin('call'); banner('Deuxième avis', 'Dernières passes !', 2); }
-        if (G.faenaT > FAENA && !['charge', 'feint'].includes(bull.state) && torero.canMove) endBull(resultFor(G.ovation));
+        if (G.avisos === 0 && G.faenaT > AVISO1) { G.avisos = 1; audio.clarin('call'); palco.show(['white'], 2.5); palco.nod(); banner('Premier avis', `Encore ${FAENA - AVISO1} secondes`, 2); }
+        if (G.avisos === 1 && G.faenaT > AVISO2) { G.avisos = 2; audio.clarin('call'); palco.show(['white'], 2.5); palco.nod(); banner('Deuxième avis', 'Dernières passes !', 2); }
+        if (G.faenaT > FAENA && !['charge', 'feint'].includes(bull.state) && torero.canMove) {
+          // troisième avis : le taureau est renvoyé au toril, pas de trophée
+          G.avisos = 3; audio.clarin('fail'); palco.show(['white'], 2.5);
+          endBull(resultFor(Math.min(G.ovation, 59)));
+        }
       }
       crowd.update(time, dt);
+      palco.update(time, dt);
       audio.crowdLevel(Math.min(1, G.ovation / 100));
     }
     dust.update(dt); petals.update(dt); mote.update(time); blood.update(dt);

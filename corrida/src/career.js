@@ -20,17 +20,17 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (
 
 // ---- calendrier
 export const CORRIDAS = [
-  { id: 'pueblo', name: 'Fête du village', place: 'San Lorenzo del Monte', month: 'Avril', tier: 1, fee: 120,
+  { id: 'pueblo', sev: 0, name: 'Fête du village', place: 'San Lorenzo del Monte', month: 'Avril', tier: 1, fee: 120,
     bulls: ['noble', 'noble', 'noble'], speed: 0, intro: 'Ta première corrida. Des taureaux nobles, une foule bienveillante.' },
-  { id: 'novillada', name: 'Novillada de printemps', place: 'Villaseca', month: 'Mai', tier: 1, fee: 180,
+  { id: 'novillada', sev: 0.15, name: 'Novillada de printemps', place: 'Villaseca', month: 'Mai', tier: 1, fee: 180,
     bulls: ['noble', 'vif', 'noble'], speed: 0.4, intro: 'Un taureau vif t’attend : il revient très vite.' },
-  { id: 'vendimia', name: 'Feria des vendanges', place: 'Tierra Alta', month: 'Juin', tier: 2, fee: 260,
+  { id: 'vendimia', sev: 0.35, name: 'Feria des vendanges', place: 'Tierra Alta', month: 'Juin', tier: 2, fee: 260,
     bulls: ['mefiant', 'noble', 'vif'], speed: 0.8, intro: 'Attention au méfiant : il feinte avant de charger.' },
-  { id: 'sanjuan', name: 'Corrida de la Saint-Jean', place: 'Puerto Viejo', month: 'Juin', tier: 2, fee: 340,
+  { id: 'sanjuan', sev: 0.5, name: 'Corrida de la Saint-Jean', place: 'Puerto Viejo', month: 'Juin', tier: 2, fee: 340,
     bulls: ['tetu', 'vif', 'mefiant'], speed: 1.2, intro: 'Un taureau têtu ouvre la course : provoque-le avec ta cape.' },
-  { id: 'feria', name: 'Grande Feria', place: 'Real de la Sierra', month: 'Août', tier: 3, fee: 480,
+  { id: 'feria', sev: 0.8, name: 'Grande Feria', place: 'Real de la Sierra', month: 'Août', tier: 3, fee: 480,
     bulls: ['vif', 'mefiant', 'brave'], speed: 1.8, intro: 'La grande arène. La foule est exigeante.' },
-  { id: 'leyenda', name: 'Corrida des Légendes', place: 'La Gran Plaza', month: 'Septembre', tier: 3, fee: 700,
+  { id: 'leyenda', sev: 1, name: 'Corrida des Légendes', place: 'La Gran Plaza', month: 'Septembre', tier: 3, fee: 700,
     bulls: ['brave', 'brave', 'brave'], speed: 2.4, intro: 'Trois taureaux braves. Seuls les grands toreros en sortent en triomphe.' },
 ];
 
