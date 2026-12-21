@@ -85,7 +85,7 @@ export class Bull {
   }
   // vitesse max du moment (l'astifino se fatigue à chaque charge)
   vmaxNow() { return this.vmax * Math.max(0.8, 1 - this.mod.tire * this.chargeN); }
-  startCharge(ctx) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; this.chargeN++; ctx.onCharge?.(); }
+  startCharge(ctx) { this.state = 'charge'; this.t = 0; this.lured = false; this.nearFired = false; this.chargeN++; this.sense = Math.min(0.7, (this.sense || 0) + (this.learn || 0)); ctx.onCharge?.(); }
 
   // caractère : temps de préparation, feintes, virage sur le torero, retour rapide
   setTemper(t) { this.temper = t; this.prep = t.prep[0] * (this.mod?.prep || 1); }

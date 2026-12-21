@@ -255,12 +255,15 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     const t = TEMPERS[info.temper];
     const base = G.mode === 'career' ? 8.6 + CORRIDAS[G.ci].speed : Math.min(13, 8.6 + (G.round - 1) * 0.9);
     bull.setMutations(info.muts || []);
+    bull.sense = 0; bull.learn = G.diff === 'aficionado' ? 0.1 : 0.05; G.senseMsg = false;
     bull.vmax = Math.min(15, (base + t.vmax) * bull.mod.vmax);
     bull.setTemper(t);
     bull.setCoat(info.coat);
   }
   function leftOf(yaw) { return V(Math.cos(yaw), 0, -Math.sin(yaw)); }
-  const WIN = [0.85, 0.48, 0.27]; // fenêtres (s avant l'impact) : Bien, Superbe, ¡Olé!
+  // fenêtres (s avant l'impact) : Bien, Superbe, ¡Olé! — plus courtes en Aficionado
+  const WINS = { novice: [0.85, 0.48, 0.27], aficionado: [0.7, 0.38, 0.19] };
+  let WIN = WINS.novice;
 
   function doPass(side) {
     if (G.state !== 'play' || !torero) return;
@@ -274,18 +277,27 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       }
       return;
     }
-    if (!torero.pass(side, Math.atan2(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z))) return;
+    const fy = Math.atan2(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z);
+    if (!torero.pass(side, fy)) return;
     audio.whoosh(1);
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
     const tti = (D - bull.goreR(torero.pos)) / Math.max(bull.speed, 4);
     if (tti > WIN[0]) { G.pending = 0; feedback('Trop tôt !', 'Esquive avec Espace', true); G.ovation = Math.max(0, G.ovation - 5); return; }
     G.pending = tti <= WIN[2] ? 3 : tti <= WIN[1] ? 2 : 1;
+    // le taureau apprend : plus la faena dure, plus il risque de voir l'homme derrière une cape mal placée
+    if (Math.random() < bull.sense * [0, 0.6, 0.25, 0.08][G.pending]) {
+      G.pending = 0; G.combo = 0;
+      feedback('¡Cuidado!', 'Il a vu l’homme derrière la cape : esquive !', true);
+      hint(coarse ? 'Touche Esquive !' : 'ESPACE !');
+      return;
+    }
     G.passA0 = Math.max(0.5, V().subVectors(torero.pos, head).dot(bull.fwd));
-    bull.lure(leftOf(torero.yaw).multiplyScalar(side));
+    bull.lure(leftOf(fy).multiplyScalar(side));
   }
   function doDodge() {
     if (G.state !== 'play') return;
+    if (torero.mode === 'pass' && bull.lured) return; // la passe est bonne : pas besoin de fuir
     const away = V().subVectors(torero.pos, bull.pos).setY(0).normalize();
     const side = V(-away.z, 0, away.x).multiplyScalar(move.lengthSq() > 0.1 && move.dot(V(-away.z, 0, away.x)) < 0 ? -1 : 1);
     if (torero.dodge(side.addScaledVector(away, 0.3))) { audio.whoosh(0.6); dust.emit(torero.pos, 12, 0.4, 0.8); }
@@ -321,6 +333,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     onPaw(p) { dust.emit(p, 8, 0.25, 0.7, 0.8); if (Math.random() < 0.5) audio.snort(); },
     onCharge() {
       G.charges++; audio.snort(); G.dodgeSlow = false;
+      if (bull.sense > 0.3 && !G.senseMsg && !G.capeLost) { G.senseMsg = true; later(0.1, () => feedback('Il apprend…', 'Termine ta faena avant qu’il devienne trop malin', true)); }
       if (G.capeLost) hint(coarse ? 'Il charge ! Esquive au dernier moment' : 'Il charge ! ESPACE au dernier moment');
       else if (G.round === 1 && G.charges < 4 && (G.mode === 'endless' || G.ci === 0)) hint(coarse ? 'Il charge ! Touche ◀ ou ▶ quand il entre dans le cercle doré' : 'Il charge ! J / L (ou clic) quand il entre dans le cercle doré');
       else hint('');
@@ -344,7 +357,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         const q = G.pending; G.pending = 0;
         const close = lat < 1.45 + bull.mod.reach + (bull.size - 1) * 0.8;
         G.combo++; G.passes++; if (q === 3) G.oles++;
-        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult());
+        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult() * (G.diff === 'aficionado' ? 1.25 : 1));
         G.score += pts;
         G.ovation += [0, 9, 15, 24][q] + (close ? 3 : 0);
         G.desplante = false;
@@ -501,7 +514,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     Object.assign(G, {
       mode, ci, bulls: mode === 'career' ? bullsOf(ci, !save.legendMet) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
       state: 'play', score: 0, hearts: 3, round: 1, combo: 0, ovation: 0, passes: 0, oles: 0, pending: 0, desplante: false, charges: 0,
+      diff: save.diff === 'aficionado' ? 'aficionado' : 'novice',
     });
+    WIN = WINS[G.diff];
     timers.length = 0;
     petals.clear(); throwables.clear(); crowd.wave(false); blood.clear(); torero.clearWounds(); G.wound = null;
     bull.state = 'hidden'; bull.root.visible = false;
@@ -830,6 +845,10 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   // boutons
   $('play').onclick = openCareer;
   $('endless').onclick = () => startGame('endless', 0);
+  // niveau : Novice (cercles de timing) ou Aficionado (sans cercles, timing plus court, +25 % de points)
+  const diffLabel = () => { $('diffBtn').textContent = save.diff === 'aficionado' ? 'Niveau : Aficionado' : 'Niveau : Novice'; $('diffBtn').title = save.diff === 'aficionado' ? 'Sans cercles, timing plus court, taureaux qui apprennent vite · +25 % de points' : 'Cercles de timing au sol, taureaux plus patients'; };
+  $('diffBtn').onclick = () => { save.diff = save.diff === 'aficionado' ? 'novice' : 'aficionado'; writeSave(save); diffLabel(); };
+  diffLabel();
   $('again').onclick = () => startGame('endless', 0);
   $('careerBack').onclick = toTitle;
   $('wardBtn').onclick = () => openWardrobe('title');
@@ -919,7 +938,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     arrowEl.classList.toggle('on', on);
   }
   function updateRings(dt) {
-    const on = G.state === 'play' && bull.state === 'charge' && !bull.lured && torero.canMove && cam.mode === 'game';
+    const on = G.state === 'play' && bull.state === 'charge' && !bull.lured && torero.canMove && cam.mode === 'game' && G.diff !== 'aficionado';
     ringA += ((on ? 1 : 0) - ringA) * Math.min(1, dt * (on ? 6 : 10));
     const v = Math.max(bull.speed, 4), head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);

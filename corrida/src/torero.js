@@ -301,7 +301,7 @@ export class Torero {
   cite() { if (this.mode === 'stance') { this.mode = 'cite'; this.t = 0; } }
   desplante() { if (this.canMove) { this.mode = 'desplante'; this.t = 0; this.vel.set(0, 0, 0); return true; } return false; }
   dodge(dirWorld) {
-    if (!this.vulnerable || this.mode === 'dodge' || this.mode === 'pass') return false;
+    if (!this.vulnerable || this.mode === 'dodge') return false; // (une passe ratée peut être interrompue)
     this.mode = 'dodge'; this.t = 0; this.invuln = 0.6;
     this.vel.copy(dirWorld).setY(0).normalize().multiplyScalar(7);
     return true;
