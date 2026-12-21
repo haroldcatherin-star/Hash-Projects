@@ -195,22 +195,27 @@ export class Bull {
           if (D < this.goreR(T) && ctx.torero.vulnerable) {
             this.act.attack?.reset().setEffectiveWeight(1).play(); this.attackT = 0.6;
             ctx.onGore?.(this.fwd.clone());
-            this.state = 'runout'; this.t = 0; break;
+            if (this.state === 'charge') { this.state = 'runout'; this.t = 0; }
+            break;
           }
         }
         const rel = V().subVectors(T, head);
         if (rel.dot(this.fwd) < -0.2) {
           const lat = Math.abs(this.fwd.x * (T.z - this.pos.z) - this.fwd.z * (T.x - this.pos.x));
           ctx.onPassed?.(lat, this.lured);
-          this.state = 'runout'; this.t = 0;
+          // (la passe a pu terminer le combat : le taureau sort alors au lieu de repartir)
+          if (this.state === 'charge') { this.state = 'runout'; this.t = 0; }
+          break;
         }
         if (this.t > 5) { this.state = 'runout'; this.t = 0; }
         break;
       }
       case 'exit': {
         anim = 'gallop';
-        this.speed = Math.min(this.speed + 6 * dt, 8);
-        this.steer(this.exitTo, 2.5, dt);
+        // ralentit pour tourner s'il doit faire demi-tour (sinon il tourne en rond autour de la porte)
+        const turn = this.steer(this.exitTo, 2.5, dt);
+        this.speed = Math.min(this.speed + 6 * dt, turn > 0.7 ? 3 : 8);
+        if (this.t > 9) { this.state = 'hidden'; this.root.visible = false; ctx.onExited?.(); break; }
         if (this.pos.distanceTo(this.exitTo) < 1.2) { this.state = 'hidden'; this.root.visible = false; ctx.onExited?.(); }
         break;
       }

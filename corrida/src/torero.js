@@ -241,6 +241,7 @@ export class Torero {
       head: bone('Head'), torso: bone('Torso'), abd: bone('Abdomen'), hips: bone('Hips'),
       uaL: bone('UpperArmL'), laL: bone('LowerArmL'), hL: bone('PalmL'),
       uaR: bone('UpperArmR'), laR: bone('LowerArmR'), hR: bone('PalmR'),
+      ulL: bone('UpperLegL'), llL: bone('LowerLegL'), ulR: bone('UpperLegR'), llR: bone('LowerLegR'), neck: bone('Neck'),
     };
     // premier os de la colonne sous les hanches (pour contre-tourner le buste)
     let c = this.b.head;
@@ -456,8 +457,9 @@ export class Torero {
           P.y = 1.04 - 0.2 * arc; P.fwd = 0.42 + 0.22 * arc; P.spread = 0.6 + 0.04 * arc;
           P.lead = s * 0.1 * e; P.lean = 0.32 * arc;
           if (this.kind === 'chic') { // la cape se serre contre le corps pendant le tour
-            const w = Math.sin(Math.PI * clamp((u - 0.25) / 0.75, 0, 1));
-            P.spread = lerp(P.spread, 0.28, w); P.fwd = lerp(P.fwd, 0.16, w); P.y = lerp(P.y, 1.0, w); P.lean *= 1 - w; P.twist *= 1 - w;
+            // les mains restent devant le buste (pas dedans) : la cape s'enroule autour, sans le traverser
+            const w = Math.sin(Math.PI * clamp(this.spinU ?? u, 0, 1));
+            P.spread = lerp(P.spread, 0.42, w); P.fwd = lerp(P.fwd, 0.34, w); P.y = lerp(P.y, 1.0, w); P.lean *= 1 - w; P.twist *= 1 - w;
           }
         } else {
           const r = ease(Math.min(1, t / 0.6)), F = this.remateFrom;
@@ -504,11 +506,15 @@ export class Torero {
         const drive = this.passDrive != null ? this.passDrive : this.t / 0.8;
         this.passU = clamp(Math.max(this.passU, drive, this.t / 1.7), 0, 1);
         const al = Math.min(1, this.t / 0.14);
-        const spin = this.kind === 'chic' ? this.side * Math.PI * 2 * ease(clamp((this.passU - 0.3) / 0.7, 0, 1)) : 0;
+        // chicuelina : le tour a sa propre durée (1,1 s) pour que la cape ait le temps de s'enrouler
+        this.spinU = this.kind === 'chic' ? clamp((this.t - 0.12) / 1.1, 0, 1) : 1;
+        const spin = this.kind === 'chic' ? this.side * Math.PI * 2 * ease(this.spinU) : 0;
         this.yaw = wrap(this.yaw0 + wrap(this.baseYaw - this.yaw0) * ease(al) + this.side * 0.5 * ease(this.passU) + spin);
-        if (this.passU >= 1) { this.phase = 'remate'; this.t = 0; this.remateFrom = { ...this.pose }; }
+        if (this.passU >= 1 && this.spinU >= 1) { this.phase = 'remate'; this.t = 0; this.remateFrom = { ...this.pose }; }
       } else if (this.t > 0.6) { this.mode = 'stance'; this.t = 0; }
     }
+    // vitesse de rotation (la cape proche du corps tourne avec lui pendant la chicuelina)
+    this.yawRate = dt > 0 ? wrap(this.yaw - (this.lastYaw ?? this.yaw)) / dt : 0; this.lastYaw = this.yaw;
     if (m === 'cite' && this.t > 0.45) this.mode = 'stance';
     if (m === 'desplante' && this.t > 1.6) this.mode = 'stance';
 
@@ -673,6 +679,23 @@ export class Torero {
     const p = this.pos;
     if (this.rag.active) return this.rag.capsules();
     if (this.mode === 'getup') return [];
-    return [{ a: V(p.x, p.y + 0.12, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.2 }];
+    // corps en capsules qui suivent les os : la cape ne traverse ni le buste, ni les épaules, ni les jambes
+    const b = this.b, w = o => o.getWorldPosition(V());
+    if (!b.ulL || !b.llL || !b.neck) return [{ a: V(p.x, p.y + 0.12, p.z), b: V(p.x, p.y + 1.45, p.z), r: 0.2 }];
+    const hips = w(b.hips), neck = w(b.neck), head = w(b.head);
+    const shL = w(b.uaL), shR = w(b.uaR), elL = w(b.laL), elR = w(b.laR);
+    const hpL = w(b.ulL), hpR = w(b.ulR), knL = w(b.llL), knR = w(b.llR);
+    const ank = (k, h) => V().subVectors(k, h).normalize().multiplyScalar(0.45).add(k).setY(Math.max(p.y + 0.08, k.y - 0.45));
+    const chest = V().lerpVectors(shL, shR, 0.5).lerp(hips, 0.25);
+    return [
+      { a: hips, b: neck, r: 0.17 },                        // tronc
+      { a: chest, b: chest.clone().lerp(hips, 0.6), r: 0.19 }, // buste (plus large avec la veste)
+      { a: shL, b: shR, r: 0.11 },                           // épaules (épaulettes)
+      { a: hpL, b: hpR, r: 0.13 },                           // bassin
+      { a: shL, b: elL, r: 0.075 }, { a: shR, b: elR, r: 0.075 }, // bras
+      { a: hpL, b: knL, r: 0.1 }, { a: hpR, b: knR, r: 0.1 },     // cuisses
+      { a: knL, b: ank(knL, hpL), r: 0.075 }, { a: knR, b: ank(knR, hpR), r: 0.075 }, // mollets
+      { a: head, b: head.clone().setY(head.y + 0.12), r: 0.13 }, // tête et montera
+    ];
   }
 }

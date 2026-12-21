@@ -201,6 +201,19 @@ export class Cape {
       }
       if (it & 1) this.selfCollide(fixed);
     }
+    // tour sur soi-même (chicuelina) : le tissu près du corps tourne avec lui, il s'enroule au lieu d'être traversé
+    const spn = this.spin;
+    if (spn && spn.w) {
+      for (let k = 0; k < n; k++) {
+        if (fixed && pinned[k]) continue;
+        const i = k * 3, x = pos[i] - spn.x, z = pos[i + 2] - spn.z, r = Math.hypot(x, z);
+        if (r > 0.75 || pos[i + 1] > 1.8) continue;
+        const a = spn.w * STEP * Math.min(1, (0.75 - r) / 0.3), c = Math.cos(a), sn = Math.sin(a);
+        pos[i] = spn.x + x * c + z * sn; pos[i + 2] = spn.z - x * sn + z * c;
+        const px = prev[i] - spn.x, pz = prev[i + 2] - spn.z;
+        prev[i] = spn.x + px * c + pz * sn; prev[i + 2] = spn.z - px * sn + pz * c;
+      }
+    }
     // collisions : sol + capsules (torero, taureau)
     const caps = this.capsules;
     for (let k = 0; k < n; k++) {

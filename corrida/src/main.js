@@ -63,7 +63,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   };
   // durée d'une faena (carrière) : deux avis de la présidence, puis le taureau rentre au toril
   const FAENA = 100, AVISO1 = 68, AVISO2 = 86, TIENTA = 60;
-  let torero, bull, cape, crowd, pasture, divisa;
+  let torero, bull, cape, crowd, pasture;
   const timers = [];
   const later = (s, fn) => timers.push({ t: s, fn });
 
@@ -509,6 +509,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   }
   // tour d'honneur : la foule lance des objets, le torero court les ramasser
   function startVuelta(res, j) {
+    if (bull.root.visible && !['exit', 'hidden'].includes(bull.state)) { bull.exit(arena.torilPos); arena.setToril(true); }
     const R0 = RESULTS[res], ears = j ? j.ears + (j.rabo ? 1 : 0) : 0;
     const dur = Math.max(R0.vuelta, ears ? 9 + ears * 3 : 0);
     G.state = 'vuelta'; G.vueltaT = dur; G.vueltaMax = dur;
@@ -557,7 +558,6 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0; G.capeLost = false; G.bs = freshStats(); G.idleT = 0;
     applyBull(G.info);
     if (G.info.tienta) { const k = G.info.sex === 'f' ? 0.84 : 0.92; bull.root.scale.multiplyScalar(k); bull.size *= k; bull.len *= k; }
-    setDivisa(G.info);
     arena.setToril(true);
     audio.clarin('call');
     const t = TEMPERS[G.info.temper], mu = (G.info.muts || []).filter(k => k !== 'legende');
@@ -873,7 +873,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         <div><b>Forme du fer</b><div class="shp">${Object.keys(SHAPES).map(k => `<button data-shape="${k}" class="${rc.shape === k ? 'on' : ''}">${SHAPES[k]}</button>`).join('')}</div></div>
         <div><b>Devise : 1re couleur</b><div class="swr">${sw(0)}</div></div>
         <div><b>Devise : 2e couleur</b><div class="swr">${sw(1)}</div></div>
-        <p class="rnote">La devise est le ruban que portent tes taureaux à l’arène. Le fer et le nom sont sur le panneau du pâturage.</p>
+        <p class="rnote">Le nom, le fer et la devise (tes deux couleurs) sont peints sur le panneau du pâturage.</p>
       </div>`;
       const nm = $('rNameIn'), lt = $('rLetter');
       nm.addEventListener('input', () => { rc.name = nm.value.trim().slice(0, 32) || 'Ganadería'; writeSave(save); $('rName').textContent = rc.name; });
@@ -940,34 +940,6 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       $('resNext').focus();
     });
   }
-  // devise : ruban aux couleurs de l'élevage planté sur le garrot du taureau
-  function setDivisa(info) {
-    if (!divisa) {
-      divisa = new THREE.Group();
-      const mk = () => new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide });
-      const r1 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.46), mk()), r2 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.46), mk());
-      r1.position.set(-0.06, 0.2, 0); r1.rotation.set(0, 0.75, 0.4); r2.position.set(0.06, 0.2, 0); r2.rotation.set(0, -0.75, -0.4);
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mk());
-      divisa.add(r1, r2, knot); divisa.r = [r1, r2, knot];
-      bull.root.add(divisa);
-    }
-    let d = info.divisa;
-    if (!d) { let h = 0; for (const ch of info.ranch || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; d = [h % DIVISA.length, (h >> 4) % DIVISA.length]; if (d[0] === d[1]) d[1] = (d[1] + 3) % DIVISA.length; }
-    const [c1, c2] = divisaColors(d);
-    divisa.r[0].material.color.set(c1); divisa.r[1].material.color.set(c2); divisa.r[2].material.color.set(c1);
-    if (!bull.withers) {
-      // point le plus haut du dos, sur l'avant (le garrot), mesuré une fois sur le modèle
-      const body = bull.mut.body, v = V(), best = V(0, 1.5, 0.3);
-      bull.root.updateMatrixWorld(true); body.skeleton?.update();
-      for (let i = 0; i < body.geometry.attributes.position.count; i++) {
-        body.getVertexPosition(i, v); v.applyMatrix4(body.matrixWorld); bull.root.worldToLocal(v);
-        if (isFinite(v.y) && Math.abs(v.x) < 0.15 && v.z > 0 && v.z < bull.baseLen * 0.3 && v.y > best.y) best.copy(v);
-      }
-      bull.withers = best;
-    }
-    divisa.position.copy(bull.withers).setX(0).add(V(0, -0.02, -0.05)); divisa.rotation.set(-0.35, 0, 0);
-  }
-
   // ---------- écran de carrière : les affiches des corridas
   const ICONS = {
     rose: '<path d="M12 13v9" stroke="#4c9a3f" stroke-width="2"/><circle cx="12" cy="8.5" r="6" fill="#d0163a"/><path d="M8.6 8c1.6-2.2 5.2-2.2 6.8 0M10 11c1.2 1 2.8 1 4 0" stroke="#7a0c16" stroke-width="1.3" fill="none"/>',
@@ -1300,6 +1272,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       }
       cape.pinWeight = down || G.capeLost ? 0 : Math.min(1, cape.pinWeight + dt * (cape.pinWeight > 0.95 ? 10 : 2.2));
       cape.capsules = [...torero.capsules(), ...(bull.root.visible ? bull.capsules() : [])];
+      cape.spin = torero.mode === 'pass' && torero.kind === 'chic' ? { x: torero.pos.x, z: torero.pos.z, w: torero.yawRate || 0 } : null;
       updateRings(dt);
       updateArrow(dt);
       cape.update(dt, torero.handL, torero.handR, time);
