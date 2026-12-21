@@ -1,6 +1,7 @@
 // Torero : modèle « Man » (Quaternius) habillé en habit de lumière, montera, bras pilotés par IK.
 import * as THREE from 'three';
 import { Ragdoll } from './ragdoll.js';
+import { PhysRagdoll } from './physrag.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -242,7 +243,7 @@ export class Torero {
     this.remateFrom = null;
     this.arms = 1;
     this.sprint = false;
-    this.rag = new Ragdoll(m, { flipLR: this.flipLR });
+    this.rag = new PhysRagdoll(new Ragdoll(m, { flipLR: this.flipLR }));
     // position de chaque pied dans le repère de son tibia (pose de référence)
     this.footInLeg = {};
     for (const s of ['L', 'R']) this.footInLeg[s] = this.rag.bone['LowerLeg' + s].worldToLocal(this.rag.bone['Foot' + s].getWorldPosition(V()));

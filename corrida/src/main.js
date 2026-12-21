@@ -12,6 +12,7 @@ import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loa
 import { MUTS } from './mutations.js';
 import { Throwables } from './collect.js';
 import { Blood } from './blood.js';
+import { loadPhysics, physicsReady } from './physrag.js';
 import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, randomApodo } from './wardrobe.js';
 
 {
@@ -1060,6 +1061,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     frame();
     try {
       const [tor, man2, taureau, woman, human] = await Promise.all(['torero', 'torero', 'taureau', 'spectatrice', 'spectateur'].map(loadModel));
+      loadPhysics(); // moteur physique en arrière-plan (la poupée simple sert en attendant)
       crowd = buildCrowd(scene, { man: man2, woman, human }, quality);
       torero = new Torero(tor, scene);
       bull = new Bull(taureau, scene);
@@ -1078,7 +1080,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       renderer.compile(scene, camera);
       show('loading', false);
       toTitle();
-      window.__ole = { doDodge, G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
+      window.__ole = { doDodge, physicsReady, G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
     } catch (err) {
       $('loadTxt').textContent = 'Impossible de charger l’arène. Recharge la page.';
       console.error(err);

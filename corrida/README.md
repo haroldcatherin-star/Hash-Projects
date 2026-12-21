@@ -19,7 +19,7 @@ corrida. On essaie avant d'acheter ; certains objets demandent des œillets d'or
 ```bash
 cd corrida
 npm install
-npm run build              # produit game.js (bundle)
+npm run build              # produit game.js (le jeu) et physics.js (moteur physique, chargé à part)
 python3 -m http.server     # puis ouvrir http://localhost:8000
 ```
 
@@ -39,7 +39,9 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/mutations.js` | Mutations : liste et effets, cornes générées par le code, silhouette, robes à motifs, cicatrices, yeux de braise, vapeur animée |
 | `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, tirage des mutations (carrière, défi sans fin, taureau légendaire), objets, sauvegarde |
 | `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
-| `src/ragdoll.js` | Poupée physique de la cogida : 16 articulations (Verlet), contraintes d'os et de butées, le squelette suit les points |
+| `src/ragdoll.js` | Poupée simple de la cogida (16 points, Verlet) : sert de secours tant que le moteur physique n'est pas chargé |
+| `src/physrag.js` | Vraie physique de la cogida (moteur Rapier) : 10 corps solides, tronc d'un bloc, genoux et coudes en charnière, hanches/épaules/cou limités, muscles qui se relâchent |
+| `src/physics-entry.js` | Point d'entrée du moteur Rapier, compilé à part dans `physics.js` (chargé en arrière-plan) |
 | `src/blood.js` | Sang : gouttes, taches sur le sable, flaques (désactivable dans le menu Pause) |
 | `src/wardrobe.js` | Vestiaire : catalogue (habits, broderies, motifs, capes, montera, visage), prix, achat, surnom |
 | `src/fx.js` | Poussière, pétales, post-traitement (bloom, vignette, grain) |
