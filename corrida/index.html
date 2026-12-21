@@ -83,6 +83,7 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
 .pads{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:12px;pointer-events:auto}
 .pads button{min-width:78px;min-height:64px;border-radius:16px;font-size:18px}
 .pads .cape{background:#c2185b;color:var(--cream);box-shadow:0 3px 0 #6d0d33}
+.pads .sm.on{background:#b4421a;color:#fff}
 .pads .sm{min-height:48px;background:rgba(26,13,9,.6);color:var(--cream);box-shadow:inset 0 0 0 2px rgba(255,244,222,.4)}
 @media (max-width:640px){.meter{width:min(300px,52vw)}#hint{display:none}}
 .touch .meter{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(300px,50vw)}
@@ -208,6 +209,7 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
   <div class="pads">
     <button class="cape" id="tL" aria-label="Passe à gauche">◀ Passe</button>
     <button class="cape" id="tR" aria-label="Passe à droite">Passe ▶</button>
+    <button class="sm" id="tC" aria-label="La prochaine passe sera une chicuelina">Chicuelina</button>
     <button class="sm" id="tD">Esquive</button>
     <button class="sm" id="tE">Salut</button>
   </div>
@@ -244,6 +246,7 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
       <li><b>Caméra</b> : elle reste dans le dos du torero. Bouge la souris pour regarder ailleurs : le torero se tourne avec elle. Molette pour zoomer (sur téléphone : glisse le doigt sur l'arène). Une flèche au bord de l'écran montre le taureau quand il est hors du cadre. Échap rend la souris et met en pause.</li>
       <li>Déplace-toi avec <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches. Sur téléphone, utilise le joystick.</li>
       <li>Quand le taureau <b>charge</b>, fais ta passe au dernier moment : <kbd>J</kbd> ou clic gauche pour une passe à gauche, <kbd>L</kbd> ou clic droit pour une passe à droite.</li>
+      <li><b>Chicuelina</b> : <kbd>U</kbd> (gauche) ou <kbd>O</kbd> (droite) au lieu de J / L. Le torero tourne sur lui-même et enroule la cape autour de lui : +50 % de points. Sur téléphone, touche « Chicuelina » puis une passe.</li>
       <li>Plus il passe près, plus la foule crie : <b>Bien</b>, puis <b>Superbe</b>, puis <b>¡Olé!</b>. Enchaîne les passes pour multiplier tes points.</li>
       <li>Avant la charge, une passe provoque le taureau : il charge plus tôt.</li>
       <li><kbd>Espace</kbd> : esquive d'urgence. Indispensable quand tu as perdu ta cape : le taureau te charge, esquive au dernier moment (<b>¡Quiebro!</b>).</li>

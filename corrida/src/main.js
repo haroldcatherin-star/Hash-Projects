@@ -265,7 +265,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   const WINS = { novice: [0.85, 0.48, 0.27], aficionado: [0.7, 0.38, 0.19] };
   let WIN = WINS.novice;
 
-  function doPass(side) {
+  function doPass(side, kind = 'veronica') {
+    if (G.chicArmed) { kind = 'chic'; }
     if (G.state !== 'play' || !torero) return;
     if (G.capeLost) { hint('Ramasse d’abord ta cape : marche dessus'); return; }
     const charging = bull.state === 'charge' && !bull.lured;
@@ -278,7 +279,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       return;
     }
     const fy = Math.atan2(bull.pos.x - torero.pos.x, bull.pos.z - torero.pos.z);
-    if (!torero.pass(side, fy)) return;
+    if (!torero.pass(side, fy, kind)) return;
+    G.passKind = kind; G.chicArmed = false; $('tC')?.classList.remove('on');
     audio.whoosh(1);
     const head = bull.head(V());
     const D = Math.hypot(torero.pos.x - head.x, torero.pos.z - head.z);
@@ -357,11 +359,12 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         const q = G.pending; G.pending = 0;
         const close = lat < 1.45 + bull.mod.reach + (bull.size - 1) * 0.8;
         G.combo++; G.passes++; if (q === 3) G.oles++;
-        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult() * (G.diff === 'aficionado' ? 1.25 : 1));
+        const chic = G.passKind === 'chic';
+        const pts = Math.round([0, 100, 250, 500][q] * (close ? 1.3 * bull.mod.close : 1) * mult() * (G.diff === 'aficionado' ? 1.25 : 1) * (chic ? 1.5 : 1));
         G.score += pts;
         G.ovation += [0, 9, 15, 24][q] + (close ? 3 : 0);
         G.desplante = false;
-        const label = ['', 'Bien', 'Superbe !', '¡Olé!'][q];
+        const label = chic ? ['', 'Chicuelina', 'Belle chicuelina !', '¡Chicuelina, olé!'][q] : ['', 'Bien', 'Superbe !', '¡Olé!'][q];
         feedback(label, `+${pts}${close ? ' · au ras de la cape' : ''}${G.combo >= 2 ? ` · série ×${mult()}` : ''}`);
         if (q >= 2) { audio.ole(q === 3 ? 1.2 : 0.8); crowd.cheer(q === 3 ? 1 : 0.6, q === 3 ? 3 : 2); }
         else { audio.cheer(0.5, 1.5); crowd.cheer(0.3, 1.2); }
@@ -752,6 +755,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (G.state === 'play' && !paused) {
       if (e.code === 'KeyJ') doPass(1);
       if (e.code === 'KeyL') doPass(-1);
+      if (e.code === 'KeyU') doPass(1, 'chic');
+      if (e.code === 'KeyO') doPass(-1, 'chic');
       if (e.code === 'Space') { doDodge(); e.preventDefault(); }
       if (e.code === 'KeyE') doDesplante();
     }
@@ -826,7 +831,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     knob.style.transform = `translate(${x * 40}px,${y * 40}px)`;
   }
   const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
-  tap('tL', () => doPass(1)); tap('tR', () => doPass(-1)); tap('tD', doDodge); tap('tE', doDesplante);
+  tap('tL', () => doPass(1)); tap('tR', () => doPass(-1));
+  tap('tC', () => { G.chicArmed = !G.chicArmed; $('tC').classList.toggle('on', G.chicArmed); }); tap('tD', doDodge); tap('tE', doDesplante);
 
   function readMove() {
     let x = 0, y = 0;

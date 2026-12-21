@@ -111,6 +111,47 @@ function montera() {
   return g;
 }
 
+// ---------- finitions du modèle : surfaces lissées, proportions d'adulte, détails du costume
+
+// lisse les normales sans toucher au reste (les sommets au même endroit partagent une normale)
+function smoothNormals(geo) {
+  const pos = geo.attributes.position, idx = geo.index, n = pos.count;
+  const key = i => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+  const keys = new Array(n), acc = new Map();
+  for (let i = 0; i < n; i++) { keys[i] = key(i); if (!acc.has(keys[i])) acc.set(keys[i], V()); }
+  const a = V(), b = V(), c = V(), f = V(), tri = idx ? idx.count / 3 : n / 3;
+  for (let t = 0; t < tri; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
+    f.subVectors(c, b).cross(a.sub(b)); // normale pondérée par l'aire
+    for (const i of [i0, i1, i2]) acc.get(keys[i]).add(f);
+  }
+  const nor = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const v = acc.get(keys[i]).clone().normalize(); nor.set([v.x, v.y, v.z], i * 3); }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+}
+
+// proportions : tête et mains plus petites, taille plus fine, épaules un peu plus larges
+const BODY_SCALE = { Head: [0.87, 0.87, 0.87], PalmL: [0.82, 0.82, 0.82], PalmR: [0.82, 0.82, 0.82], Abdomen: [0.9, 1, 0.9], Torso: [1.17, 1, 1.08] };
+
+// hombreras (épaulettes brodées) et machos (pompons des genoux)
+function goldTrim(color = 0xd9a63a) {
+  return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.32 });
+}
+function hombrera(mat) {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+  pad.scale.set(0.075, 0.03, 0.068); g.add(pad);
+  // franges qui pendent tout autour
+  const fr = new THREE.CylinderGeometry(0.0035, 0.0045, 0.045, 5);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, m = new THREE.Mesh(fr, mat);
+    m.position.set(Math.cos(a) * 0.07, -0.012, Math.sin(a) * 0.062); g.add(m);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
 // ---------- IK à deux os (bras), indépendant de l'orientation des os
 const _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 function aimBone(bone, from, to) {
@@ -184,6 +225,7 @@ export class Torero {
       const u = { value: new THREE.Matrix4().makeTranslation(0, 0, 0).multiply(o.matrixWorld) };
       o.castShadow = true; o.receiveShadow = true;
       o.frustumCulled = false;
+      smoothNormals(o.geometry);
       const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(mt => {
         if (mt.name === 'Shirt') { const t = traje(mt, 'jacket', u, this.L); t.color.set(0x7d0a17); t.roughness = 0.5; this.suit.push(t); return t; }
         if (mt.name === 'Pants') { const t = traje(mt, 'pants', u, this.L); t.color.set(0x7d0a17); t.roughness = 0.5; this.suit.push(t); return t; }
@@ -206,11 +248,17 @@ export class Torero {
     this.b.spine = c && c.parent === this.b.hips ? c : null;
     this.flipLR = this.b.hL.getWorldPosition(V()).x < 0;
     if (this.flipLR) { [this.b.uaL, this.b.uaR] = [this.b.uaR, this.b.uaL]; [this.b.laL, this.b.laR] = [this.b.laR, this.b.laL]; [this.b.hL, this.b.hR] = [this.b.hR, this.b.hL]; }
+    // proportions d'adulte (rappelées après chaque image d'animation)
+    this.bodyScale = [];
+    for (const [n, sc] of Object.entries(BODY_SCALE)) { const bo = bone(n); if (bo) this.bodyScale.push([bo, new THREE.Vector3(...sc)]); }
+    this.applyScale();
+    this.root.updateMatrixWorld(true);
+    this.addDetails(bone);
     // montera posée sur la tête puis rattachée à l'os de la tête
     const mt = montera();
     const hp = this.b.head.getWorldPosition(V());
-    mt.scale.setScalar(0.105);
-    mt.position.set(hp.x, 1.78 - 0.035, hp.z - 0.01);
+    mt.scale.setScalar(0.105 * BODY_SCALE.Head[0]);
+    mt.position.set(hp.x, hp.y + (1.78 - 0.035 - hp.y) * BODY_SCALE.Head[1], hp.z - 0.01);
     this.root.add(mt); this.b.head.attach(mt);
     this.montera = mt;
 
@@ -250,6 +298,55 @@ export class Torero {
     this.boneByName = n => this.rag.bone[n] || bone(n);
   }
 
+  applyScale() { for (const [b, s] of this.bodyScale) b.scale.copy(s); }
+
+  // détails : hombreras, machos, coleta (petite tresse), patillas (favoris) et sourcils
+  addDetails(bone) {
+    const gold = this.trim = goldTrim();
+    const attach = (obj, b, wpos) => { obj.position.copy(wpos); this.root.add(obj); this.root.updateMatrixWorld(true); b.attach(obj); return obj; };
+    // épaulettes : au-dessus de l'articulation de l'épaule
+    for (const s of ['L', 'R']) {
+      const ua = bone('UpperArm' + s), sh = bone('Shoulder' + s); if (!ua || !sh) continue;
+      const p = ua.getWorldPosition(V()); const out = Math.sign(p.x) || 1;
+      const h = hombrera(gold); h.rotation.z = -out * 0.35;
+      attach(h, sh, p.add(V(out * 0.015, 0.045, 0)));
+      // machos : pompons dorés sur le côté du genou
+      const ll = bone('LowerLeg' + s);
+      if (ll) {
+        const k = ll.getWorldPosition(V());
+        const ma = new THREE.Group();
+        for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), gold); b.position.set(0, -i * 0.022, i * 0.004); ma.add(b); }
+        attach(ma, ll, k.add(V(Math.sign(k.x) * 0.07, -0.02, 0.01)));
+      }
+    }
+    // tête : mesure la peau autour de la tête pour placer les détails
+    const head = bone('Head'), hp = head.getWorldPosition(V());
+    const bb = new THREE.Box3(), v = V();
+    this.model.traverse(o => {
+      if (!o.isSkinnedMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (!mats.some(m => m === this.skin)) return;
+      for (let i = 0; i < o.geometry.attributes.position.count; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); if (v.y > hp.y - 0.02) bb.expandByPoint(v); }
+    });
+    if (bb.isEmpty()) return;
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0907, roughness: 0.7 });
+    this.hairBits = [];
+    const c = bb.getCenter(V()), sz = bb.getSize(V());
+    // coleta : petit chignon noir derrière la tête, sous la montera
+    const co = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), dark); co.scale.set(1, 0.8, 0.9);
+    attach(co, head, V(c.x, c.y - sz.y * 0.12, bb.min.z - 0.008)); this.hairBits.push(co);
+    // patillas : favoris le long des joues
+    for (const sx of [-1, 1]) {
+      const pa = new THREE.Mesh(new THREE.BoxGeometry(0.008, sz.y * 0.28, sz.z * 0.2), dark);
+      attach(pa, head, V(c.x + sx * (sz.x / 2 + 0.001), c.y - sz.y * 0.06, c.z + sz.z * 0.12)); this.hairBits.push(pa);
+      // sourcils
+      const br = new THREE.Mesh(new THREE.BoxGeometry(sz.x * 0.22, 0.007, 0.006), dark);
+      br.rotation.z = sx * 0.12;
+      attach(br, head, V(c.x + sx * sz.x * 0.17, c.y + sz.y * 0.1, bb.max.z + 0.001)); this.hairBits.push(br);
+    }
+    for (const o of this.hairBits) o.castShadow = false;
+  }
+
   // ---- blessures : tache de sang sur l'habit (repère de la pose de référence) + point d'où le sang coule
   addWound() {
     const spots = [
@@ -283,6 +380,7 @@ export class Torero {
     this.L.uGold.value.setRGB(...l.gold); this.L.uGoldMetal.value = l.metal; this.L.uGoldRough.value = l.rough; this.L.uMotif.value = l.motif;
     if (this.skin && l.skin) this.skin.color.set(l.skin);
     if (this.hair && l.hair) this.hair.color.set(l.hair);
+    if (this.hairBits?.length && l.hair) this.hairBits[0].material.color.set(l.hair);
     const md = this.montera.userData;
     md.band.visible = l.trim >= 1; md.pomp.visible = l.trim >= 2;
   }
@@ -291,9 +389,11 @@ export class Torero {
   get canMove() { return this.mode === 'stance' || this.mode === 'cite'; }
 
   // faceYaw : direction du taureau ; le torero s'y cale en un éclair au début de la passe
-  pass(side, faceYaw = null) {
+  // kind : 'veronica' (passe classique à deux mains) ou 'chic' (chicuelina : il tourne sur lui-même
+  // dans le sens de la charge et la cape s'enroule autour de son corps)
+  pass(side, faceYaw = null, kind = 'veronica') {
     if (this.mode !== 'stance' && this.mode !== 'cite') return false;
-    this.mode = 'pass'; this.t = 0; this.side = side; this.passU = 0; this.phase = 'sweep';
+    this.mode = 'pass'; this.t = 0; this.side = side; this.passU = 0; this.phase = 'sweep'; this.kind = kind;
     this.yaw0 = this.yaw; this.baseYaw = faceYaw ?? this.yaw; this.passDrive = null;
     this.vel.set(0, 0, 0);
     return true;
@@ -355,6 +455,10 @@ export class Torero {
           P.rot = s * (-0.3 + 1.05 * e);
           P.y = 1.04 - 0.2 * arc; P.fwd = 0.42 + 0.22 * arc; P.spread = 0.6 + 0.04 * arc;
           P.lead = s * 0.1 * e; P.lean = 0.32 * arc;
+          if (this.kind === 'chic') { // la cape se serre contre le corps pendant le tour
+            const w = Math.sin(Math.PI * clamp((u - 0.25) / 0.75, 0, 1));
+            P.spread = lerp(P.spread, 0.28, w); P.fwd = lerp(P.fwd, 0.16, w); P.y = lerp(P.y, 1.0, w); P.lean *= 1 - w; P.twist *= 1 - w;
+          }
         } else {
           const r = ease(Math.min(1, t / 0.6)), F = this.remateFrom;
           for (const k in P) P[k] = lerp(F[k], STANCE[k], r);
@@ -400,7 +504,8 @@ export class Torero {
         const drive = this.passDrive != null ? this.passDrive : this.t / 0.8;
         this.passU = clamp(Math.max(this.passU, drive, this.t / 1.7), 0, 1);
         const al = Math.min(1, this.t / 0.14);
-        this.yaw = wrap(this.yaw0 + wrap(this.baseYaw - this.yaw0) * ease(al) + this.side * 0.5 * ease(this.passU));
+        const spin = this.kind === 'chic' ? this.side * Math.PI * 2 * ease(clamp((this.passU - 0.3) / 0.7, 0, 1)) : 0;
+        this.yaw = wrap(this.yaw0 + wrap(this.baseYaw - this.yaw0) * ease(al) + this.side * 0.5 * ease(this.passU) + spin);
         if (this.passU >= 1) { this.phase = 'remate'; this.t = 0; this.remateFrom = { ...this.pose }; }
       } else if (this.t > 0.6) { this.mode = 'stance'; this.t = 0; }
     }
@@ -459,6 +564,7 @@ export class Torero {
     if (this.act.run) this.act.run.timeScale = clamp(speed / 4, 0.8, 1.4);
     for (const [o, q, p] of this.rest) { o.quaternion.copy(q); o.position.copy(p); }
     this.mixer.update(dt);
+    this.applyScale();
 
     // ---- transforme racine
     this.root.rotation.set(0, this.yaw, 0);
@@ -481,7 +587,9 @@ export class Torero {
       if (faceTarget && this.canMove) aim = clamp(wrap(Math.atan2(faceTarget.x - this.pos.x, faceTarget.z - this.pos.z) - this.yaw), -0.5, 0.5) * 0.7;
       this.twist += (aim - this.twist) * Math.min(1, dt * 8);
       rotWorld(this.b.torso || this.b.spine, UP, P.twist + this.twist);
-      rotWorld(this.b.spine || this.b.torso, left, P.lean);
+      // port du torero : buste cambré, menton haut (sauf pendant l'effort de la passe)
+      const arch = m === 'pass' ? -0.01 : -0.04;
+      rotWorld(this.b.spine || this.b.torso, left, P.lean + arch);
       // la tête suit le taureau
       let hy = 0;
       if (LT && m !== 'desplante' && m !== 'triumph') hy = clamp(wrap(Math.atan2(LT.x - this.pos.x, LT.z - this.pos.z) - this.yaw - P.twist - this.twist), -0.8, 0.8) * 0.8;
