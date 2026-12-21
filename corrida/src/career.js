@@ -11,12 +11,12 @@ export const TEMPERS = {
   brave: { label: 'Brave', desc: 'Rapide, rusé, enchaîne les charges', vmax: 3.2, prep: [0.9, 1.4], hook: 1.4, feint: 0.25, stubborn: false, rebound: 1.8 },
 };
 
-const NAMES = ['Bailador', 'Lucero', 'Granadino', 'Caramelo', 'Jaranero', 'Mirlo', 'Tejón', 'Lagartijo', 'Barbero', 'Azulejo', 'Rumboso', 'Cantinero',
+export const NAMES = ['Bailador', 'Lucero', 'Granadino', 'Caramelo', 'Jaranero', 'Mirlo', 'Tejón', 'Lagartijo', 'Barbero', 'Azulejo', 'Rumboso', 'Cantinero',
   'Faraón', 'Gitanillo', 'Ventarrón', 'Soñador', 'Relámpago', 'Platero', 'Cascabel', 'Trianero', 'Lunares', 'Pajarito', 'Moreno', 'Tormenta'];
 const RANCHS = ['Los Olivares', 'El Encinar', 'La Dehesa Alta', 'Hermanos Ortega', 'Monte Rojo', 'Valdeflores', 'Las Marismas', 'El Pinarejo'];
 
 // petit générateur pseudo-aléatoire reproductible : un taureau garde son nom d'une partie à l'autre
-function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296); }
+export function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296); }
 
 // ---- calendrier
 export const CORRIDAS = [
@@ -37,7 +37,7 @@ export const CORRIDAS = [
 // ---- mutations : tirage au sort (pondéré par la rareté), en respectant les groupes
 // (une seule forme de cornes, colosse OU sec, une seule robe rare…)
 const EXCL = { size: 'size', horn: 'horn', coat: 'coat' };
-function pickMut(r, have, { replace = false } = {}) {
+export function pickMut(r, have, { replace = false } = {}) {
   const groups = new Set(have.map(k => MUTS[k].group));
   const pool = Object.keys(MUTS).filter(k => {
     const m = MUTS[k];
@@ -53,7 +53,7 @@ function pickMut(r, have, { replace = false } = {}) {
   return pool[pool.length - 1];
 }
 // ajoute une mutation (remplace l'ancienne du même groupe exclusif)
-function addMut(list, k) { const g = MUTS[k].group; return [...list.filter(o => !(EXCL[g] && MUTS[o].group === g)), k]; }
+export function addMut(list, k) { const g = MUTS[k].group; return [...list.filter(o => !(EXCL[g] && MUTS[o].group === g)), k]; }
 // poids et robe selon les mutations
 function dress(info) {
   info.kg += info.muts.reduce((a, k) => a + (MUTS[k].kg || 0), 0);

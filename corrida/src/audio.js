@@ -214,5 +214,16 @@ export class Audio {
     }
     this._noise(c.currentTime, dur, { f: 350, q: 0.7, gain: 0.18 * power, attack: 0.2 }); // bronca grave
   }
+  // sonnaille (cencerro) d'une bête au pâturage
+  bell(power = 1) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + 0.02, f = 480 + Math.random() * 160;
+    for (const [k, g] of [[1, 0.12], [1.48, 0.07], [2.3, 0.04]]) {
+      const o = c.createOscillator(), gg = c.createGain(), bp = c.createBiquadFilter();
+      o.type = 'square'; o.frequency.value = f * k; bp.type = 'bandpass'; bp.frequency.value = f * k; bp.Q.value = 8;
+      gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(g * power, t + 0.005); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      o.connect(bp).connect(gg).connect(this.master); o.start(t); o.stop(t + 0.5);
+    }
+  }
   crowdLevel(v) { if (this.crowdGain) this.crowdGain.gain.setTargetAtTime(0.1 + v * 0.18, this.ctx.currentTime, 0.4); }
 }

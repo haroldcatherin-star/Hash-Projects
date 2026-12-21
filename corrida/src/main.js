@@ -10,6 +10,7 @@ import { Dust, motes, Petals, makeComposer } from './fx.js';
 import { Audio } from './audio.js';
 import { CORRIDAS, TEMPERS, ITEMS, RESULTS, bullsOf, endlessBull, resultFor, loadSave, writeSave, mutLabel } from './career.js';
 import { MUTS } from './mutations.js';
+import { PAST, HERD_MAX, BREED_COST, DIVISA, SHAPES, ensureRanch, tickRanch, stars, role, breed, market, buy as buyAnimal, salePrice, sell, injectSold, soldOutcome, tientaResult, hierroSVG, divisaCSS, divisaColors, buildPasture } from './ranch.js';
 import { buildPalco, judge, trophyTitle, trophyShort, sevLabel } from './presidency.js';
 import { Throwables } from './collect.js';
 import { Blood } from './blood.js';
@@ -61,8 +62,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     mode: 'endless', ci: 0, bulls: null, info: null, faenaT: 0, avisos: 0, results: [], got: {}, vueltaT: 0, toThrow: 0,
   };
   // durée d'une faena (carrière) : deux avis de la présidence, puis le taureau rentre au toril
-  const FAENA = 100, AVISO1 = 68, AVISO2 = 86;
-  let torero, bull, cape, crowd;
+  const FAENA = 100, AVISO1 = 68, AVISO2 = 86, TIENTA = 60;
+  let torero, bull, cape, crowd, pasture, divisa;
   const timers = [];
   const later = (s, fn) => timers.push({ t: s, fn });
 
@@ -192,6 +193,14 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       if (cam.t < dt * 1.5) { cam.pos.copy(_p); cam.look.copy(_l); cam.fov = 24; }
       cam.pos.lerp(_p, 1 - Math.exp(-dt * 6)); cam.look.lerp(_l, 1 - Math.exp(-dt * 6));
       fov = 24;
+    } else if (cam.mode === 'ranch') {
+      // pâturage : on tourne autour du troupeau, ou autour de la bête choisie
+      if (!cam.drag) cam.wa += dt * 0.05;
+      const fb = RN.focus != null ? pasture.animal(RN.focus) : null;
+      const C = fb ? V().copy(fb.pos).add(PAST) : PAST, d = fb ? 6.5 : 30, h = fb ? 2.2 : 9;
+      _p.set(C.x + Math.sin(cam.wa) * d, h, C.z + Math.cos(cam.wa) * d); _l.set(C.x, fb ? 0.9 : 1.5, C.z);
+      cam.pos.lerp(_p, 1 - Math.exp(-dt * 2.5)); cam.look.lerp(_l, 1 - Math.exp(-dt * 3));
+      fov = camera.aspect < 0.9 ? 40 : 44;
     } else if (cam.mode === 'wardrobe') {
       // vitrine : la caméra tourne doucement autour du torero (ou suit le doigt)
       if (!cam.drag) cam.wa += dt * 0.16;
@@ -228,7 +237,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   const heartSvg = on => `<svg viewBox="0 0 24 24" class="${on ? '' : 'off'}" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.8 4.2 7.2C19.5 16.4 12 21 12 21z" fill="#c2185b" stroke="#ffe2a8" stroke-width="1.4"/></svg>`;
   let lastHud = '';
   function hud() {
-    const left = Math.max(0, Math.ceil(FAENA - G.faenaT));
+    const left = Math.max(0, Math.ceil((G.mode === 'tienta' ? TIENTA : FAENA) - G.faenaT));
     const key = [G.hearts, G.score, G.combo, G.round, Math.round(G.ovation), G.mode, left].join('|');
     if (key === lastHud) return; lastHud = key;
     $('hearts').innerHTML = [0, 1, 2].map(i => heartSvg(i < G.hearts)).join('');
@@ -237,7 +246,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (G.mode === 'career') {
       $('round').textContent = `Taureau ${G.round}/3 · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       $('round').classList.toggle('late', G.avisos > 0);
-    } else { $('round').textContent = `Manche ${G.round}`; $('round').classList.remove('late'); }
+    } else if (G.mode === 'tienta') { const l = Math.max(0, Math.ceil(TIENTA - G.faenaT)); $('round').textContent = `Tienta · ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; $('round').classList.toggle('late', l < 15); }
+    else { $('round').textContent = `Manche ${G.round}`; $('round').classList.remove('late'); }
     $('meter').style.width = Math.min(100, G.ovation) + '%';
   }
   function feedback(text, sub = '', bad = false) {
@@ -410,7 +420,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       slowmo(0.35, 0.7);
       feedback('¡Cogida!', G.hearts > 0 ? 'Relève-toi !' : '', true);
       dust.emit(torero.pos, 40, 0.8, 1.5, 1.4);
-      if (G.hearts <= 0) { G.state = 'ending'; hint(''); later(2.2, G.mode === 'career' ? () => finishCorrida(true) : gameOver); }
+      if (G.hearts <= 0) { G.state = 'ending'; hint(''); later(2.2, G.mode === 'career' ? () => finishCorrida(true) : G.mode === 'tienta' ? () => endTienta('cogida') : gameOver); }
     },
     onExited() { arena.setToril(false); },
   };
@@ -428,12 +438,15 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     if (!save.bullsMet.some(b => b.k === k)) save.bullsMet.push({ k, name: info.name, ranch: info.ranch, temper: info.temper, coat: info.coat, kg: info.kg, muts: info.muts || [] });
   }
   function endBull(res) {
+    if (G.mode === 'tienta') { endTienta(res); return; }
     G.state = 'triumph'; hint(''); G.buffer = null;
     const j = judge({ st: G.bs, ovation: G.ovation, res, sev: sevNow(), avisos: G.avisos, info: G.info });
     G.results.push({ info: G.info, res, j, st: { ...G.bs } });
     G.ears = (G.ears || 0) + j.ears + (j.rabo ? 1 : 0);
     meetBull(G.info);
     if (j.orange) pardon(G.info);
+    const so = soldOutcome(save, G.info, j);
+    if (so) { writeSave(save); later(petitionDelay(res, j) + 1.5, () => feedback(`Ton toro : ${so.msg || 'combat terminé'}`, so.prime ? `+${fmt(so.prime)} pesetas pour ton élevage` : '')); }
     const R0 = RESULTS[res], title = trophyTitle(j);
     G.score += j.ears * 600 * G.round + (j.rabo ? 1500 : 0) + (j.blue ? 300 : 0) + (j.orange ? 2500 : 0);
     bull.exit(arena.torilPos); arena.setToril(true);
@@ -481,6 +494,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       }
     });
   }
+  const petitionDelay = (res, j) => (res === 'triumph' || res === 'ovation' || j.flags.length) ? 3 : 0;
   // taureau gracié : il rentre à l'élevage (il servira d'étalon)
   function pardon(info) {
     save.indultos = save.indultos || [];
@@ -539,9 +553,11 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     startBull();
   }
   function startBull() {
-    G.info = G.mode === 'career' ? G.bulls[G.round - 1] : endlessBull(G.round);
+    G.info = G.mode === 'career' ? G.bulls[G.round - 1] : G.mode === 'tienta' ? G.tienta.info : endlessBull(G.round);
     G.hinted = false; G.feintHint = false; G.faenaT = 0; G.avisos = 0; G.capeLost = false; G.bs = freshStats(); G.idleT = 0;
     applyBull(G.info);
+    if (G.info.tienta) { const k = G.info.sex === 'f' ? 0.84 : 0.92; bull.root.scale.multiplyScalar(k); bull.size *= k; bull.len *= k; }
+    setDivisa(G.info);
     arena.setToril(true);
     audio.clarin('call');
     const t = TEMPERS[G.info.temper], mu = (G.info.muts || []).filter(k => k !== 'legende');
@@ -549,7 +565,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       banner(`${G.info.name}, le légendaire`, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}`, 3.6);
       later(3.2, () => feedback('Taureau légendaire !', MUTS.legende.desc));
       save.legendMet = true; writeSave(save);
-    } else banner(G.info.name, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}${mu.length ? ' · ' + mu.slice(-3).map(mutLabel).join(', ') + (mu.length > 3 ? ` +${mu.length - 3}` : '') : ''}`, 3);
+    } else if (G.info.tienta) banner(`Tienta : ${G.info.name}`, `${t.label} · montre sa bravoure en 1 minute`, 3);
+    else if (G.info.mine) banner(G.info.name, `Ton toro ! ${t.label} · ${G.info.kg} kg · ${G.info.ranch}`, 3.2);
+    else banner(G.info.name, `${t.label} · ${G.info.kg} kg · ${G.info.ranch}${mu.length ? ' · ' + mu.slice(-3).map(mutLabel).join(', ') + (mu.length > 3 ? ` +${mu.length - 3}` : '') : ''}`, 3);
     // défi sans fin : annonce la nouvelle mutation de la manche
     if (G.mode === 'endless' && G.info.fresh) later(3.1, () => feedback(`Mutation : ${mutLabel(G.info.fresh)} !`, MUTS[G.info.fresh].desc));
     later(1.6, () => {
@@ -564,7 +582,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   function startGame(mode = 'endless', ci = 0) {
     audio.start();
     Object.assign(G, {
-      mode, ci, bulls: mode === 'career' ? bullsOf(ci, !save.legendMet) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
+      mode, ci, bulls: mode === 'career' ? injectSold(save, ci, bullsOf(ci, !save.legendMet)) : null, results: [], got: {}, faenaT: 0, avisos: 0, info: null,
       ears: 0, bs: freshStats(),
       state: 'play', score: 0, hearts: 3, round: 1, combo: 0, ovation: 0, passes: 0, oles: 0, pending: 0, desplante: false, charges: 0,
       diff: save.diff === 'aficionado' ? 'aficionado' : 'novice',
@@ -581,7 +599,8 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     cam.mode = 'toGame'; cam.t = 0; cam.yawV = 0; cam.from = { p: cam.pos.clone(), l: cam.look.clone() };
     G.buffer = null;
     cam.yaw = Math.atan2(torero.pos.x - arena.torilPos.x, torero.pos.z - arena.torilPos.z);
-    ['title', 'over', 'help', 'credits', 'pause', 'career', 'results', 'vuelta', 'wardrobe'].forEach(id => show(id, false));
+    ['title', 'over', 'help', 'credits', 'pause', 'career', 'results', 'vuelta', 'wardrobe', 'ranch'].forEach(id => show(id, false));
+    $('resAgain').hidden = false;
     show('hud', true); show('pauseBtn', true); show('touch', coarse);
     lastHud = ''; hint(''); bars(false);
     cam.pitch = 0; cam.manualT = 99;
@@ -623,6 +642,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       cam.mode = 'triumph'; cam.t = 0; cam.yaw = Math.atan2(cam.pos.x - T.x, cam.pos.z - T.z);
     }
     later(1.5, () => {
+      $('resNext').textContent = 'Continuer'; $('resAgain').hidden = false;
       $('resTitle').textContent = failed ? 'À l’infirmerie' : grande ? 'Sortie par la grande porte !' : ears || tri ? 'Belle corrida' : 'Corrida terminée';
       $('resPlace').textContent = `${save.apodo} · ${c.name} · ${c.place}`;
       $('resBulls').innerHTML = G.results.map(r => {
@@ -663,7 +683,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     audio.band(false);
     G.state = 'title'; cam.mode = 'orbit';
     timers.length = 0; throwables.clear(); crowd.wave(false);
-    ['over', 'pause', 'hud', 'touch', 'pauseBtn', 'career', 'results', 'vuelta', 'wardrobe'].forEach(id => show(id, false));
+    ['over', 'pause', 'hud', 'touch', 'pauseBtn', 'career', 'results', 'vuelta', 'wardrobe', 'ranch'].forEach(id => show(id, false));
     show('title', true);
     $('bestLine').textContent = [save.apodo, G.best ? `Record : ${fmt(G.best)} points` : '', save.money ? `${fmt(save.money)} pesetas` : ''].filter(Boolean).join(' · ');
     bars(false); hint('');
@@ -761,10 +781,192 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   };
   $('wBack').onclick = closeWardrobe;
   // glisser sur l'arène pour tourner autour du torero
-  $('c').addEventListener('pointerdown', e => { if (G.state === 'wardrobe') { cam.drag = { x: e.clientX, a: cam.wa }; $('c').setPointerCapture(e.pointerId); } });
-  $('c').addEventListener('pointermove', e => { if (G.state === 'wardrobe' && cam.drag) cam.wa = cam.drag.a - (e.clientX - cam.drag.x) * 0.009; });
+  $('c').addEventListener('pointerdown', e => { if (G.state === 'wardrobe' || G.state === 'ranch') { cam.drag = { x: e.clientX, a: cam.wa }; $('c').setPointerCapture(e.pointerId); } });
+  $('c').addEventListener('pointermove', e => { if ((G.state === 'wardrobe' || G.state === 'ranch') && cam.drag) cam.wa = cam.drag.a - (e.clientX - cam.drag.x) * 0.009; });
   const endDrag = () => { cam.drag = null; };
   $('c').addEventListener('pointerup', endDrag); $('c').addEventListener('pointercancel', endDrag);
+
+  // ---------- élevage (ganadería)
+  const RN = { tab: 'herd', focus: null, sellFor: null };
+  function sunAt(P) {
+    arena.sun.target.position.copy(P); arena.sun.position.copy(P).addScaledVector(arena.sunDir, 80);
+    arena.sun.target.updateMatrixWorld();
+  }
+  function openRanch() {
+    audio.start();
+    tickRanch(save); writeSave(save);
+    G.state = 'ranch';
+    ['title', 'career', 'results', 'over', 'wardrobe'].forEach(id => show(id, false));
+    timers.length = 0; throwables.clear(); crowd.wave(false);
+    bull.state = 'hidden'; bull.root.visible = false;
+    if (!pasture) pasture = buildPasture(scene);
+    pasture.group.visible = true;
+    pasture.paint(save.ranch); pasture.setHerd(save.ranch.herd, freshBull);
+    sunAt(PAST);
+    audio.crowdGain?.gain.setTargetAtTime(0.0, audio.ctx.currentTime, 0.5);
+    G.bellT = 1;
+    cam.mode = 'ranch'; cam.wa = 0.3; cam.drag = null; RN.focus = null; RN.sellFor = null;
+    wardrobeFrame(true);
+    show('ranch', true);
+    renderRanch();
+    $('rBack').focus();
+  }
+  function closeRanch(to = 'career') {
+    pasture.group.visible = false; sunAt(V(0, 0, 0));
+    wardrobeFrame(false); show('ranch', false); cam.drag = null;
+    audio.crowdLevel(0);
+    cam.mode = 'orbit';
+    if (to === 'career') openCareer();
+  }
+  const muChips = a => (a.muts || []).map(k => `<i class="${a.fresh === k ? 'new' : ''}">${mutLabel(k)}</i>`).join('');
+  function renderRanch() {
+    const rc = save.ranch;
+    $('rName').textContent = rc.name;
+    $('rHierro').innerHTML = hierroSVG(rc, 44, '#e7b53f');
+    $('rMoney').textContent = `${fmt(save.money)} pesetas`;
+    $('rInfo').innerHTML = `<span class="dv" style="display:inline-block;width:30px;height:11px;border-radius:3px;background:${divisaCSS(rc.divisa)}"></span> ${rc.herd.length}/${HERD_MAX} bêtes · prestige ${rc.prestige}`;
+    const tabs = { herd: 'Troupeau', breed: 'Croiser', market: 'Marché', brand: 'Fer & devise' };
+    $('rTabs').innerHTML = Object.keys(tabs).map(k => `<button role="tab" aria-selected="${k === RN.tab}" data-t="${k}">${tabs[k]}</button>`).join('');
+    const B = $('rBody');
+    if (RN.tab === 'herd') {
+      const opts = CORRIDAS.map((c, i) => i < save.unlocked ? `<option value="${i}">${c.name}</option>` : '').join('');
+      B.innerHTML = rc.herd.map(a => {
+        const acts = [];
+        if (a.adult && !a.tested) acts.push(`<button data-act="tienta" data-id="${a.id}">Tienta</button>`);
+        if (a.adult && a.sex === 'm' && a.tested && !a.stud && a.bravura >= 0.55) acts.push(`<button class="ghost" data-act="stud" data-id="${a.id}">Garder comme étalon</button>`);
+        if (a.adult && a.sex === 'm' && !a.stud) acts.push(RN.sellFor === a.id
+          ? `<select data-id="${a.id}" id="rSellSel">${opts}</select><button data-act="sellgo" data-id="${a.id}">Vendre</button>`
+          : `<button class="ghost" data-act="sell" data-id="${a.id}">Vendre à une arène</button>`);
+        if (rc.herd.length > 2) acts.push(`<button class="ghost" data-act="cull" data-id="${a.id}">Réformer (+60)</button>`);
+        return `<div class="rcard${RN.focus === a.id ? ' on' : ''}" data-id="${a.id}">
+          <div class="rtop"><b>${esc(a.name)}</b><span class="st" title="bravoure">${a.tested ? stars(a.bravura) : 'bravoure ?'}</span></div>
+          <small>${role(a)} · ${TEMPERS[a.temper].label} · ${a.kg} kg · ${esc(a.origin)}${a.adult ? '' : ' · adulte après la prochaine corrida'}</small>
+          ${a.muts.length ? `<div class="mu">${muChips(a)}</div>` : ''}
+          ${acts.length ? `<div class="racts">${acts.join('')}</div>` : ''}
+        </div>`;
+      }).join('') + (rc.sold.length ? `<p class="rnote">En route vers l’arène : ${rc.sold.map(x => `${esc(x.info.name)} (${CORRIDAS.find(c => c.id === x.cid).name})`).join(', ')}. Tu l’affronteras en premier taureau de cette corrida.</p>` : '')
+        + '<p class="rnote">La tienta révèle la bravoure. Les bons mâles deviennent étalons ou sont vendus ; un taureau gracié à l’arène revient ici comme étalon.</p>';
+      if (RN.sellFor != null) {
+        const sel = $('rSellSel'), a = rc.herd.find(x => x.id === RN.sellFor);
+        const upd = () => { const b = sel.nextElementSibling; b.textContent = `Vendre ${fmt(salePrice(a, +sel.value, rc.prestige))} pesetas`; };
+        sel.value = String(save.unlocked - 1); sel.onchange = upd; upd();
+      }
+    } else if (RN.tab === 'breed') {
+      const studs = rc.herd.filter(a => a.adult && a.sex === 'm' && a.stud), cows = rc.herd.filter(a => a.adult && a.sex === 'f');
+      const free = cows.filter(a => a.bredAt !== save.corridas);
+      B.innerHTML = `<div class="rform">
+        <label>Étalon<select id="rSire">${studs.map(a => `<option value="${a.id}">${esc(a.name)} · ${TEMPERS[a.temper].label} · ${a.tested ? stars(a.bravura) : '?'}${a.muts.length ? ' · ' + a.muts.map(mutLabel).join(', ') : ''}</option>`).join('')}</select></label>
+        <label>Vache<select id="rDam">${free.map(a => `<option value="${a.id}">${esc(a.name)} · ${TEMPERS[a.temper].label} · ${a.tested ? stars(a.bravura) : '?'}${a.muts.length ? ' · ' + a.muts.map(mutLabel).join(', ') : ''}</option>`).join('')}</select></label>
+        <button id="rBreed"${!studs.length || !free.length || rc.herd.length >= HERD_MAX || save.money < BREED_COST ? ' disabled' : ''}>Croiser · ${BREED_COST} pesetas</button>
+        <p class="rnote">${!studs.length ? 'Il te faut un étalon (un mâle testé à la tienta, ou un taureau gracié). ' : ''}${cows.length && !free.length ? 'Tes vaches ont déjà été croisées : attends la prochaine corrida. ' : ''}${rc.herd.length >= HERD_MAX ? 'Troupeau complet : vends ou réforme une bête. ' : ''}Le veau prend le caractère d’un parent. Chaque mutation d’un parent a une chance sur deux de passer, et parfois une nouvelle apparaît. Il devient adulte après la prochaine corrida.</p>
+      </div>`;
+    } else if (RN.tab === 'market') {
+      B.innerHTML = market(save).map((o, i) => `<div class="rcard"><div class="rtop"><b>${esc(o.a.name)}</b><span class="st">bravoure ?</span></div>
+        <small>${o.a.sex === 'f' ? 'Vache' : 'Toro'} · ${TEMPERS[o.a.temper].label}</small>${o.a.muts.length ? `<div class="mu">${muChips(o.a)}</div>` : ''}
+        <div class="racts"><button data-act="buy" data-i="${i}"${o.sold || save.money < o.price || rc.herd.length >= HERD_MAX ? ' disabled' : ''}>${o.sold ? 'Acheté' : `Acheter · ${fmt(o.price)} pesetas`}</button></div></div>`).join('')
+        + '<p class="rnote">De nouvelles bêtes arrivent après chaque corrida.</p>';
+    } else {
+      const sw = (n) => DIVISA.map((c, i) => `<button data-sw="${n}" data-c="${i}" class="${rc.divisa[n] === i ? 'on' : ''}" style="background:#${c.toString(16).padStart(6, '0')}" aria-label="couleur ${i + 1}"></button>`).join('');
+      B.innerHTML = `<div class="rform">
+        <label>Nom de l’élevage<input id="rNameIn" maxlength="32" value="${esc(rc.name)}" autocomplete="off"></label>
+        <label>Lettre du fer<input id="rLetter" maxlength="2" value="${esc(rc.letter)}" autocomplete="off"></label>
+        <div><b>Forme du fer</b><div class="shp">${Object.keys(SHAPES).map(k => `<button data-shape="${k}" class="${rc.shape === k ? 'on' : ''}">${SHAPES[k]}</button>`).join('')}</div></div>
+        <div><b>Devise : 1re couleur</b><div class="swr">${sw(0)}</div></div>
+        <div><b>Devise : 2e couleur</b><div class="swr">${sw(1)}</div></div>
+        <p class="rnote">La devise est le ruban que portent tes taureaux à l’arène. Le fer et le nom sont sur le panneau du pâturage.</p>
+      </div>`;
+      const nm = $('rNameIn'), lt = $('rLetter');
+      nm.addEventListener('input', () => { rc.name = nm.value.trim().slice(0, 32) || 'Ganadería'; writeSave(save); $('rName').textContent = rc.name; });
+      nm.addEventListener('change', () => pasture.paint(rc));
+      lt.addEventListener('input', () => { rc.letter = lt.value.trim().slice(0, 2).toUpperCase() || 'M'; writeSave(save); $('rHierro').innerHTML = hierroSVG(rc, 44, '#e7b53f'); pasture.paint(rc); });
+    }
+  }
+  $('rTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; RN.tab = b.dataset.t; RN.sellFor = null; renderRanch(); });
+  $('rBack').onclick = () => closeRanch('career');
+  $('rBody').addEventListener('click', e => {
+    const rc = save.ranch;
+    const shape = e.target.closest('[data-shape]'); if (shape) { rc.shape = shape.dataset.shape; writeSave(save); pasture.paint(rc); renderRanch(); return; }
+    const swb = e.target.closest('[data-sw]');
+    if (swb) { rc.divisa[+swb.dataset.sw] = +swb.dataset.c; writeSave(save); pasture.paint(rc); renderRanch(); return; }
+    if (e.target.closest('#rBreed')) {
+      const sire = rc.herd.find(a => a.id === +$('rSire').value), dam = rc.herd.find(a => a.id === +$('rDam').value);
+      const calf = sire && dam && breed(save, sire, dam);
+      if (calf) {
+        writeSave(save); audio.pick(true); pasture.setHerd(rc.herd, freshBull);
+        RN.tab = 'herd'; RN.focus = calf.id; renderRanch();
+        feedback(`Naissance : ${calf.name}`, calf.fresh ? `Nouvelle mutation : ${mutLabel(calf.fresh)} !` : `${calf.sex === 'f' ? 'Une velle' : 'Un veau'} · ${TEMPERS[calf.temper].label}`);
+      }
+      return;
+    }
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const a = rc.herd.find(x => x.id === +act.dataset.id), k = act.dataset.act;
+      if (k === 'tienta' && a) { closeRanch(null); startTienta(a); return; }
+      if (k === 'stud' && a) { a.stud = true; audio.pick(); }
+      if (k === 'sell' && a) { RN.sellFor = a.id; }
+      if (k === 'sellgo' && a) { const ci = +$('rSellSel').value, pr = sell(save, a, ci); audio.pick(true); RN.sellFor = null; feedback(`${a.name} vendu`, `+${fmt(pr)} pesetas · il t’attend à « ${CORRIDAS[ci].name} »`); pasture.setHerd(rc.herd, freshBull); }
+      if (k === 'cull' && a) { rc.herd = rc.herd.filter(x => x !== a); save.money += 60; pasture.setHerd(rc.herd, freshBull); if (RN.focus === a.id) RN.focus = null; }
+      if (k === 'buy') { const o = market(save)[+act.dataset.i], b = buyAnimal(save, o); if (b) { audio.pick(true); pasture.setHerd(rc.herd, freshBull); RN.focus = b.id; feedback(`${b.name} rejoint ton élevage`, ''); } }
+      writeSave(save); renderRanch(); return;
+    }
+    if (e.target.closest('select')) return;
+    const card = e.target.closest('.rcard[data-id]');
+    if (card) { RN.focus = RN.focus === +card.dataset.id ? null : +card.dataset.id; renderRanch(); }
+  });
+  // tienta : on teste une jeune bête à l'arène (une minute, sans public qui compte)
+  function startTienta(a) {
+    G.tienta = { id: a.id, info: { temper: a.temper, name: a.name, ranch: save.ranch.name, kg: a.kg, coat: a.coat, muts: a.muts.slice(), tienta: true, sex: a.sex, mine: true, divisa: save.ranch.divisa.slice() } };
+    startGame('tienta');
+  }
+  function endTienta(res) {
+    if (G.state === 'results') return;
+    G.state = 'results'; hint(''); audio.band(false);
+    const a = save.ranch?.herd.find(x => x.id === G.tienta.id);
+    const st = G.bs, perf = Math.min(1, st.charges / 10) * 0.45 + Math.min(1, G.ovation / 100) * 0.3 + Math.min(1, st.passes / 8) * 0.25;
+    const bv = a ? tientaResult(a, perf) : 0;
+    writeSave(save);
+    bull.exit(arena.torilPos); arena.setToril(true);
+    cam.mode = 'over'; cam.t = 0;
+    later(1.2, () => {
+      $('resTitle').textContent = 'Tienta terminée';
+      $('resPlace').textContent = `${a ? a.name : ''} · ${save.ranch.name}`;
+      const verdict = bv >= 0.75 ? 'Très brave ! ' + (a.sex === 'f' ? 'Une mère idéale pour ton élevage.' : 'Un étalon de rêve, ou un toro à vendre cher.')
+        : bv >= 0.55 ? 'Brave. ' + (a.sex === 'f' ? 'Bonne pour l’élevage.' : 'Il peut devenir étalon.')
+        : bv >= 0.35 ? 'Correct, sans plus.' : 'Manso : il fuit le combat. Mieux vaut le réformer.';
+      $('resBulls').innerHTML = `<li><span><b>Bravoure</b> <small>${st.charges} charges · ${st.passes} passes</small></span><em class="r3" style="letter-spacing:2px">${stars(bv)}</em><div class="jd">${verdict}${res === 'cogida' ? ' (tienta interrompue : trop de coups)' : ''}</div></li>`;
+      $('resItems').innerHTML = ''; $('resMoney').innerHTML = ''; $('resUnlock').textContent = '';
+      $('resNext').textContent = 'Retour à l’élevage'; $('resAgain').hidden = true;
+      show('results', true); show('hud', false); show('touch', false); show('pauseBtn', false);
+      $('resNext').focus();
+    });
+  }
+  // devise : ruban aux couleurs de l'élevage planté sur le garrot du taureau
+  function setDivisa(info) {
+    if (!divisa) {
+      divisa = new THREE.Group();
+      const mk = () => new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide });
+      const r1 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.46), mk()), r2 = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.46), mk());
+      r1.position.set(-0.06, 0.2, 0); r1.rotation.set(0, 0.75, 0.4); r2.position.set(0.06, 0.2, 0); r2.rotation.set(0, -0.75, -0.4);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mk());
+      divisa.add(r1, r2, knot); divisa.r = [r1, r2, knot];
+      bull.root.add(divisa);
+    }
+    let d = info.divisa;
+    if (!d) { let h = 0; for (const ch of info.ranch || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0; d = [h % DIVISA.length, (h >> 4) % DIVISA.length]; if (d[0] === d[1]) d[1] = (d[1] + 3) % DIVISA.length; }
+    const [c1, c2] = divisaColors(d);
+    divisa.r[0].material.color.set(c1); divisa.r[1].material.color.set(c2); divisa.r[2].material.color.set(c1);
+    if (!bull.withers) {
+      // point le plus haut du dos, sur l'avant (le garrot), mesuré une fois sur le modèle
+      const body = bull.mut.body, v = V(), best = V(0, 1.5, 0.3);
+      bull.root.updateMatrixWorld(true); body.skeleton?.update();
+      for (let i = 0; i < body.geometry.attributes.position.count; i++) {
+        body.getVertexPosition(i, v); v.applyMatrix4(body.matrixWorld); bull.root.worldToLocal(v);
+        if (isFinite(v.y) && Math.abs(v.x) < 0.15 && v.z > 0 && v.z < bull.baseLen * 0.3 && v.y > best.y) best.copy(v);
+      }
+      bull.withers = best;
+    }
+    divisa.position.copy(bull.withers).setX(0).add(V(0, -0.02, -0.05)); divisa.rotation.set(-0.35, 0, 0);
+  }
 
   // ---------- écran de carrière : les affiches des corridas
   const ICONS = {
@@ -784,12 +986,12 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
     $('coll').innerHTML = Object.keys(ITEMS).map(k => `<span title="${ITEMS[k].plural}">${icon(k)}${save.items[k] || 0}</span>`).join('');
     $('clist').innerHTML = CORRIDAS.map((c, i) => {
       const locked = i >= save.unlocked, b = save.best[c.id];
-      const bulls = bullsOf(i, !save.legendMet);
+      const bulls = injectSold(save, i, bullsOf(i, !save.legendMet));
       return `<button class="poster${locked ? ' locked' : ''}" data-i="${i}"${locked ? ' disabled' : ''}>
         <span class="pm">${c.month} · ${c.place}</span>
         <span class="pn">${c.name}</span>
         <span class="pi">${locked ? 'Termine la corrida précédente pour l’ouvrir.' : c.intro}</span>
-        <span class="pb">${bulls.map(x => `<i class="t-${x.temper}${x.legend ? ' legend' : ''}"${x.muts.length ? ` title="${x.muts.map(mutLabel).join(', ')}"` : ''}>${x.legend ? '★ ' : ''}${TEMPERS[x.temper].label}${!x.legend && x.muts.length ? ` <b>✦${x.muts.length}</b>` : ''}</i>`).join('')}</span>
+        <span class="pb">${bulls.map(x => `<i class="t-${x.temper}${x.legend ? ' legend' : ''}${x.mine ? ' mine' : ''}"${x.muts.length ? ` title="${x.muts.map(mutLabel).join(', ')}"` : ''}>${x.legend ? '★ ' : ''}${x.mine ? 'Ton toro · ' : ''}${TEMPERS[x.temper].label}${!x.legend && x.muts.length ? ` <b>✦${x.muts.length}</b>` : ''}</i>`).join('')}</span>
         <span class="pf"><span>Cachet ${fmt(c.fee)} pesetas</span><span class="ps" aria-label="${b ? b.tri : 0} triomphe(s) sur 3">${[0, 1, 2].map(k => icon('rose', b && k < b.tri ? '' : 'off')).join('')}</span></span>
       </button>`;
     }).join('');
@@ -919,8 +1121,9 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   $('careerBack').onclick = toTitle;
   $('wardBtn').onclick = () => openWardrobe('title');
   $('careerWard').onclick = () => openWardrobe('career');
-  $('resNext').onclick = openCareer;
+  $('resNext').onclick = () => G.mode === 'tienta' ? openRanch() : openCareer();
   $('resAgain').onclick = () => startGame('career', G.ci);
+  $('careerRanch').onclick = () => openRanch();
   $('toTitle').onclick = toTitle;
   $('quit').onclick = () => { paused = false; audio.ctx?.resume?.(); toTitle(); };
   $('resume').onclick = () => { pause(false); lockMouse(); };
@@ -1107,6 +1310,10 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
         const allDone = G.toThrow <= 0 && throwables.items.length === 0 && G.vueltaMax - G.vueltaT > 2;
         if (G.vueltaT <= 0 || allDone) endVuelta();
       }
+      if (G.state === 'play' && G.mode === 'tienta' && bull.root.visible && bull.state !== 'enter') {
+        G.faenaT += dt;
+        if (G.faenaT > TIENTA && !['charge', 'feint'].includes(bull.state) && torero.canMove) endBull(resultFor(G.ovation));
+      }
       // faena chronométrée (carrière) : deux avis, puis le taureau rentre
       if (G.state === 'play' && G.mode === 'career' && bull.root.visible && bull.state !== 'enter') {
         G.faenaT += dt;
@@ -1134,6 +1341,10 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       audio.crowdLevel(Math.min(1, G.ovation / 100));
     }
     dust.update(dt); petals.update(dt); mote.update(time); blood.update(dt);
+    if (G.state === 'ranch' && pasture) {
+      pasture.update(dt);
+      G.bellT -= dt; if (G.bellT <= 0) { G.bellT = 2 + Math.random() * 5; audio.bell(0.4 + Math.random() * 0.6); }
+    }
     // hors du jeu (menus, bilan, vestiaire) la souris est rendue
     if (mouseLocked() && !['play', 'vuelta', 'triumph', 'between'].includes(G.state)) document.exitPointerLock?.();
     arena.update(time); arena.animateToril(dt);
@@ -1146,6 +1357,16 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
   // ---------- chargement
   const gl = new GLTFLoader(manager);
   // les modèles sont livrés en JSON ({ glb: base64 }) car l'hébergeur ne sert pas les .glb
+  // nouvelle copie du taureau (pour le pâturage) : on relit le fichier, gardé en mémoire
+  let bullBytes = null;
+  async function freshBull() {
+    if (!bullBytes) {
+      const { glb } = await (await fetch('models/taureau.json')).json();
+      const bin = atob(glb); bullBytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bullBytes[i] = bin.charCodeAt(i);
+    }
+    return new GLTFLoader().parseAsync(bullBytes.slice().buffer, '');
+  }
   async function loadModel(name) {
     const url = `models/${name}.json`;
     manager.itemStart(url);
@@ -1181,7 +1402,7 @@ import { SHOP, CATS, DEFAULT_LOOK, item, owns, blocker, buy, lookOf, css, random
       renderer.compile(scene, camera);
       show('loading', false);
       toTitle();
-      window.__ole = { doDodge, physicsReady, G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, crowd, audio, palco, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
+      window.__ole = { doDodge, physicsReady, G, torero, bull, cape, cam, startGame, doPass, doDesplante, scene, camera, save, throwables, blood, ctx, endBull, openCareer, finishCorrida, toTitle, openWardrobe, closeWardrobe, applyLook, W, crowd, audio, palco, openRanch, closeRanch, RN, get pasture() { return pasture; }, startTienta, sim(sec, h = 1 / 60, onStep) { for (let t = 0; t < sec; t += h) { step(h); onStep?.(); } } };
     } catch (err) {
       $('loadTxt').textContent = 'Impossible de charger l’arène. Recharge la page.';
       console.error(err);

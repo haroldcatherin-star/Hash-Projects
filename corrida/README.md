@@ -37,6 +37,8 @@ python3 -m http.server     # puis ouvrir http://localhost:8000
 | `src/cape.js` | Cape en tissu simulé (Verlet, vent, collisions avec le torero et le taureau) |
 | `src/bull.js` | Taureau : animations, IA (préparation, feinte, charge, suivi du leurre, sortie), caractères, effets des mutations (portée des cornes, taille, vitesse) |
 | `src/mutations.js` | Mutations : liste et effets, cornes générées par le code, silhouette, robes à motifs, cicatrices, yeux de braise, vapeur animée |
+| `src/presidency.js` | Présidence : loge du président dans les gradins, mouchoirs (blanc, bleu, orange), note détaillée de chaque taureau, oreilles, indulto, sévérité par arène |
+| `src/ranch.js` | Élevage : troupeau, fer et devise, croisements (mutations héritées), marché, tienta, vente aux arènes, pâturage 3D |
 | `src/career.js` | Calendrier des corridas, caractères, noms des taureaux, tirage des mutations (carrière, défi sans fin, taureau légendaire), objets, sauvegarde |
 | `src/collect.js` | Objets lancés par la foule pendant le tour d'honneur et ramassage |
 | `src/ragdoll.js` | Poupée simple de la cogida (16 points, Verlet) : sert de secours tant que le moteur physique n'est pas chargé |

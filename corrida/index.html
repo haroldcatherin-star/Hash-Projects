@@ -189,6 +189,38 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
   .chip{width:40px;height:40px}
   .wdrag{display:none}
 }
+
+/* élevage : même panneau que le vestiaire, le pâturage reste visible à côté */
+#ranch{position:fixed;inset:0;z-index:20;pointer-events:none}
+#rTabs{display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0}
+#rTabs button{flex:none;font-size:17px;padding:10px 13px;min-height:44px;background:rgba(255,244,222,.08);color:var(--cream);box-shadow:none}
+#rTabs button[aria-selected=true]{background:var(--gold);color:var(--ink)}
+#rBody{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:9px;padding:3px}
+.rid{display:flex;align-items:center;gap:10px}
+.rid h2{font-size:clamp(24px,2.6vw,32px);line-height:1.05}
+.rid .dv{width:34px;height:12px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,244,222,.4)}
+.rcard{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:rgba(255,244,222,.07);box-shadow:inset 0 0 0 1px rgba(255,244,222,.16);text-align:left;cursor:pointer}
+.rcard.on{box-shadow:inset 0 0 0 3px var(--gold);background:rgba(231,181,63,.12)}
+.rcard .rtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rcard b{font-size:19px}.rcard .st{color:var(--gold);letter-spacing:1px;white-space:nowrap}
+.rcard small{opacity:.8;font-size:14px;line-height:1.25}
+.rcard .mu{display:flex;flex-wrap:wrap;gap:4px}
+.rcard .mu i{font-style:normal;font-size:13px;padding:1px 7px;border-radius:8px;background:rgba(231,181,63,.2);color:#ffe2a8}
+.rcard .mu i.new{background:#c2185b;color:#fff}
+.racts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.racts button{font-size:15px;padding:7px 11px;min-height:40px}
+.racts select,.rform select{font:600 15px system-ui,sans-serif;border-radius:10px;padding:8px;min-height:40px;background:var(--cream);color:var(--ink);border:0;max-width:100%}
+.rform{display:flex;flex-direction:column;gap:10px}
+.rform label{display:flex;flex-direction:column;gap:5px;font-weight:700}
+.rform input{font:400 20px "Alfa Slab One",serif;color:var(--ink);background:var(--cream);border:0;border-radius:10px;padding:8px 12px;min-height:44px;-webkit-user-select:text;user-select:text}
+.rnote{margin:0;opacity:.8;font-size:15px}
+.swr{display:flex;flex-wrap:wrap;gap:6px}
+.swr button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;box-shadow:0 0 0 2px rgba(255,244,222,.35)}
+.swr button.on{box-shadow:0 0 0 3px var(--gold),0 0 0 6px rgba(231,181,63,.3)}
+.shp{display:flex;flex-wrap:wrap;gap:6px}
+.shp button{font-size:15px;padding:7px 10px;min-height:40px;background:rgba(255,244,222,.08);color:var(--cream);box-shadow:none}
+.shp button.on{background:var(--gold);color:var(--ink)}
+@media (max-width:700px),(max-aspect-ratio:9/10){#rTabs button{font-size:16px;padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -265,6 +297,7 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
       <li>Chaque taureau a un caractère : <b>noble</b>, <b>vif</b>, <b>méfiant</b> (fausses charges), <b>têtu</b> (provoque-le avec ta cape) ou <b>brave</b>.</li>
       <li><b>Mutations</b> : les taureaux évoluent. Cornes en lyre ou cornalón (passe plus loin), bizco (un côté plus dangereux), colosse, morrillo, yeux de braise… Dans le défi sans fin, chaque manche ajoute une mutation ; en carrière, plus la corrida est grande, plus il y en a. Le <b>taureau légendaire</b> n’apparaît qu’une fois par carrière.</li>
       <li>Si la foule est contente, elle lance des roses, foulards, éventails et chapeaux : fais le <b>tour d'honneur</b> et ramasse-les. L'œillet d'or est rare !</li>
+      <li><b>Élevage</b> (bouton dans Carrière) : ton troupeau broute dans la dehesa. Choisis le nom, le fer et la devise (le ruban que portent tes taureaux). <b>Croise</b> un étalon et une vache : le veau hérite du caractère d'un parent et, une fois sur deux, de chacune de leurs mutations. Fais passer la <b>tienta</b> aux jeunes pour révéler leur bravoure, garde les meilleurs mâles comme étalons, ou <b>vends</b> un toro à une arène : tu l'affronteras en premier taureau de cette corrida. Un taureau gracié (indulto) revient chez toi comme étalon.</li>
       <li><b>Vestiaire</b> : dépense tes pesetas en habits de lumière, broderies, capes et montera. Certains objets demandent des œillets d'or.</li>
     </ul>
     <button id="helpClose">Compris</button>
@@ -287,7 +320,7 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
 <section id="career" class="screen" hidden>
   <div class="cwrap">
     <div class="chead">
-      <div><div class="row" style="margin:0 0 10px"><button class="ghost" id="careerBack">← Menu</button><button class="ghost" id="careerWard">Vestiaire</button></div><h2>Carrière</h2></div>
+      <div><div class="row" style="margin:0 0 10px"><button class="ghost" id="careerBack">← Menu</button><button class="ghost" id="careerWard">Vestiaire</button><button class="ghost" id="careerRanch">Élevage</button></div><h2>Carrière</h2></div>
       <div class="purse"><span id="money"></span><div id="coll"></div></div>
     </div>
     <div id="clist"></div>
@@ -302,6 +335,17 @@ kbd{font:600 15px "Barlow Condensed",sans-serif;background:var(--cream);color:va
     <div id="wTabs" role="tablist" aria-label="Catégories"></div>
     <div id="wGrid"></div>
     <div id="wBuy" hidden><div><span id="wBuyName"></span><span id="wWhy"></span></div><button id="wBuyBtn">Acheter</button></div>
+  </div>
+</section>
+
+
+<section id="ranch" hidden>
+  <p class="wdrag">Glisse sur le pâturage pour tourner · touche une bête pour la voir de près</p>
+  <div class="wpanel">
+    <div class="whead"><div class="rid"><span id="rHierro"></span><h2 id="rName">Élevage</h2></div><button class="ghost" id="rBack">Retour</button></div>
+    <div class="wpurse"><span id="rMoney"></span><span id="rInfo"></span></div>
+    <div id="rTabs" role="tablist" aria-label="Élevage"></div>
+    <div id="rBody"></div>
   </div>
 </section>
 
