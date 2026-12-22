@@ -500,7 +500,8 @@ function renderWeek(){
 
   var grid=byId("plWeekGrid"); grid.innerHTML="";
   if(weekSpan==="h" && !hoursOn()) weekSpan=1;
-  if(hoursOn() && !spanPicked) weekSpan="h";
+  if(hoursOn()) weekSpan="h";
+  var stg=byId("plSpanToggle"); if(stg) stg.hidden=hoursOn();
   var hb=byId("plSpanH"); if(hb) hb.hidden=!hoursOn();
   Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(x){ x.classList.toggle("on", String(x.dataset.span)===String(weekSpan)); });
   if(weekSpan==="h"){
