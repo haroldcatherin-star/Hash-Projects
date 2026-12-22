@@ -397,6 +397,7 @@
                 <div class="span-toggle" id="plSpanToggle">
                     <button class="on" data-span="1">1 sem.</button>
                     <button data-span="4">4 sem.</button>
+                    <button data-span="h" id="plSpanH" hidden>Heures</button>
                 </div>
                 <button class="ghost" id="plAddEventBtn">+ Event</button>
                 <button class="ghost" id="plTodayBtn">Aujourd'hui</button>
@@ -461,11 +462,12 @@
             <div class="pl-modal">
                 <h2 id="plEMTitle">Nouvel event</h2>
                 <form id="plEMForm">
-                    <div class="f"><label>Titre</label><input type="text" id="plEMName" required placeholder="Semaine d'examens, voyage…"></div>
+                    <div class="f"><label>Titre</label><input type="text" id="plEMName" required placeholder="Semaine d'examens, cours de conduite…"></div>
                     <div class="f f2">
                         <div><label>Début</label><button type="button" class="date-trigger" id="plEMStartBtn"></button><input type="hidden" id="plEMStart"></div>
                         <div><label>Fin</label><button type="button" class="date-trigger" id="plEMEndBtn"></button><input type="hidden" id="plEMEnd"></div>
                     </div>
+                    <div class="f f2"><div><label>Heure de début <small>(facultatif)</small></label><input type="time" id="plEMTime" step="900"></div><div><label>Heure de fin</label><input type="time" id="plEMEndTime" step="900"></div></div>
                     <div class="mbtns">
                         <button class="save" type="submit">Enregistrer</button>
                         <button class="cancel" type="button" id="plEMCancel">Annuler</button>
