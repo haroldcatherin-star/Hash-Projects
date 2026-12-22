@@ -864,7 +864,8 @@ const MODULE_META = {
     notes: { title:"module.notes", label:"module.notes" },
     sessions: { title:"module.sessions", label:"module.sessions" },
     carnet: { title:"module.carnet.title", label:"module.carnet" },
-    focus: { title:"module.focus", label:"module.focus" }
+    focus: { title:"module.focus", label:"module.focus" },
+    revisions: { title:"module.revisions.title", label:"module.revisions" }
 };
 function switchModule(name){
     if (typeof flushNotes === "function") flushNotes();
@@ -876,6 +877,7 @@ function switchModule(name){
     document.getElementById("module-sessions").hidden = name !== "sessions";
     document.getElementById("module-focus").hidden = name !== "focus";
     document.getElementById("module-carnet").hidden = name !== "carnet";
+    { const rv = document.getElementById("module-revisions"); if (rv) rv.hidden = name !== "revisions"; }
     document.querySelectorAll(".module-btn").forEach(b => b.classList.toggle("active", b.dataset.module === name));
     document.getElementById("page-title").textContent = i18n.t(MODULE_META[name].title);
     { const eb = document.getElementById("eyebrow"), home = document.createElement("a");
@@ -884,6 +886,7 @@ function switchModule(name){
     if (name === "habits") renderHabitsModule();
     if (name === "notes") renderNotesModule();
     if (name === "home" && window.renderHome) window.renderHome();
+    if (name === "revisions" && window.revisionsRender) window.revisionsRender();
     window.scrollTo(0, 0);
 }
 document.querySelectorAll(".module-btn").forEach(b => b.addEventListener("click", () => switchModule(b.dataset.module)));
@@ -897,7 +900,8 @@ function exportData(){
         const focusData = window.focusExportState ? window.focusExportState() : null;
         const carnetData = window.carnetExportState ? window.carnetExportState() : null;
         const islandData = window.islandExportState ? window.islandExportState() : null;
-        const payload = { exportedAt: new Date().toISOString(), tasks, history, habits: habitState, notes: notesState, planner: plannerData, focus: focusData, carnet: carnetData, island: islandData };
+        const revisionsData = window.revisionsExportState ? window.revisionsExportState() : null;
+        const payload = { exportedAt: new Date().toISOString(), tasks, history, habits: habitState, notes: notesState, planner: plannerData, focus: focusData, carnet: carnetData, island: islandData, revisions: revisionsData };
         if (window.Android && typeof window.Android.saveFile === "function") {
             window.Android.saveFile(i18n.t("export.filename", { date: todayStr() }), JSON.stringify(payload, null, 2));
             return;
@@ -937,6 +941,7 @@ document.getElementById("file-import").addEventListener("change", e => {
                 if (okPlanner && window.plannerImportState) window.plannerImportState(parsed.planner);
                 if (okFocus && window.focusImportState) window.focusImportState(parsed.focus);
                 if (okCarnet && window.carnetImportState) window.carnetImportState(parsed.carnet);
+                if (parsed.revisions && window.revisionsImport) window.revisionsImport(parsed.revisions);
                 if (okIsland && window.islandImport) window.islandImport(parsed.island, true);
                 renderTasksModule();
                 renderHabitsModule();

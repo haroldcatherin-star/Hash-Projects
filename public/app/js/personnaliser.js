@@ -12,7 +12,7 @@ var BLOCKS = { up:"À venir", habits:"Habitudes", notime:"Sans heure" };
 var STATS = { habits:"Habitudes", focus:"Focus", sessions:"Séances", avg:"Moyenne" };
 var DEF = { accent:null, oled:false, subjectColors:{}, navOrder:["tasks","habits","notes","sessions","carnet","focus"], navHidden:[],
             homeOrder:["up","habits","notime"], homeHidden:[], showPlan:true, stats:{ habits:true, focus:true, sessions:true, avg:true },
-            start:"home", weekStart:1, textSize:"normal", dayStart:7 };
+            start:"home", weekStart:1, textSize:"normal", dayStart:7, revisions:false };
 var P;
 function norm(d){
     d = (d && typeof d === "object") ? d : {};
@@ -53,6 +53,8 @@ function applyAll(){
     // onglets
     var box = document.querySelector(".topnav .modules");
     if (box) P.navOrder.forEach(function(m){ var b = box.querySelector('[data-module="'+m+'"]'); if (b) { box.appendChild(b); b.hidden = P.navHidden.indexOf(m) >= 0; } });
+    // module perso Révisions : en dernier, caché tant qu'il n'est pas activé
+    var rvb = box && box.querySelector('[data-module="revisions"]'); if (rvb) { box.appendChild(rvb); rvb.hidden = !P.revisions; }
     // blocs de l'accueil
     var side = document.querySelector("#module-home .hm-side");
     if (side) P.homeOrder.forEach(function(k){ var s = $("hm-sec-"+k); if (s) { side.appendChild(s); s.hidden = P.homeHidden.indexOf(k) >= 0; } });
@@ -112,6 +114,7 @@ function renderPanel(){
             '<div class="pz-line"><span>Page à l\'ouverture</span><select id="pz-start">'+startOpts.map(function(o){ return '<option value="'+o[0]+'"'+(P.start===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
             '<div class="pz-line"><span>Premier jour de la semaine</span>'+seg("weekStart", P.weekStart, [[1,"Lundi"],[0,"Dimanche"]])+'</div>'+
             '<div class="pz-line"><span>Taille du texte</span>'+seg("textSize", P.textSize, [["compact","Compact"],["normal","Normal"],["large","Grand"]])+'</div>'+
+            '<label class="pz-line"><span>Module Révisions <small>(matières, chapitres, planning d\'exams)</small></span><input type="checkbox" id="pz-rev" '+(P.revisions?"checked":"")+'></label>'+
             '<div class="pz-line"><span>Début de journée par défaut</span><select id="pz-day">'+hours.map(function(h){ return '<option value="'+h+'"'+(P.dayStart===h?" selected":"")+'>'+h+'h</option>'; }).join("")+'</select></div>'+
         '</section>'+
         '<button type="button" class="btn-ghost pz-reset" id="pz-reset">Tout remettre par défaut</button>';
@@ -140,6 +143,7 @@ $("pz-body").addEventListener("change", function(e){
     else if (t.id === "pz-plan") set("showPlan", t.checked);
     else if (t.id === "pz-start") set("start", t.value);
     else if (t.id === "pz-day") set("dayStart", +t.value);
+    else if (t.id === "pz-rev") { set("revisions", t.checked); if (!t.checked && typeof switchModule === "function" && !document.getElementById("module-revisions").hidden) switchModule("home"); }
 });
 
 applyAll();

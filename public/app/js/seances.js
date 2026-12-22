@@ -400,7 +400,8 @@ function buildDayCell(mon, i, todayStr, agg){
     if(s.kind==="pause") return;
     dayMin+=s.duration; agg.planned+=s.duration; agg.count++;
     agg.done+=worked(s);
-    agg.bySubject[s.name]=(agg.bySubject[s.name]||0)+s.duration;
+    var subj=String(s.name||"").split(/\s+[—–-]\s+|\s*:\s*|\s*\(/)[0].trim()||s.name;
+    agg.bySubject[subj]=(agg.bySubject[subj]||0)+s.duration;
   });
 
   col.innerHTML='<h3>'+DAYS[i]+'</h3><div class="num">'+d.getDate()+'</div>'+
@@ -624,6 +625,14 @@ window.plannerAddSessions = function(list){
   });
   if(added){ save(); render(); }
   return { added:added, skipped:skipped };
+};
+window.plannerReplaceGenerated = function(tag, fromDate, list){
+  var removed=0, kept=[];
+  state.sessions.forEach(function(s){ if(s.gen===tag && s.status!=="done" && s.date>=fromDate){ removed++; } else kept.push(s); });
+  state.sessions=kept;
+  list.forEach(function(it, i){ state.sessions.push({ id:uid(), name:it.name, date:it.date, time:it.time||null, duration:it.duration, status:"planned", doneAt:null, created:Date.now()+i, gen:tag }); });
+  save(); render();
+  return { added:list.length, removed:removed };
 };
 window.plannerComplete = function(id){ var s=find(id); if(s && s.status!=="done") complete(id); };
 window.plannerAddFocus = function(id, min){ var s=find(id); if(!s || !(min>0)) return; s.focusMin=(s.focusMin||0)+min; save(); try{ render(); }catch(e){} };

@@ -8,8 +8,8 @@ var SUPABASE_URL = "https://willpykmnhhjqxlqrcqp.supabase.co";
 var SUPABASE_KEY = "sb_publishable_v4jgX7cbNTKyEQuZTxn-NQ_algjo3vw";
 var TABLE = "hp_data";
 var KEYS = ["hashprojects_tasks_v1","hashprojects_history_v1","hashprojects_habits_v1","hashprojects_notes_v1",
-            "hashprojects_planner_v1","hashprojects_focus_v1","hashprojects_carnet_v1","hashprojects_prefs_v1","hashprojects_island_v1"];
-var OPTIONAL = { "hashprojects_prefs_v1":1, "hashprojects_island_v1":1 };   // envoyés à part : un refus du serveur ne bloque pas les autres modules
+            "hashprojects_planner_v1","hashprojects_focus_v1","hashprojects_carnet_v1","hashprojects_prefs_v1","hashprojects_island_v1","hashprojects_revisions_v1"];
+var OPTIONAL = { "hashprojects_prefs_v1":1, "hashprojects_island_v1":1, "hashprojects_revisions_v1":1 };   // envoyés à part : un refus du serveur ne bloque pas les autres modules
 var META = "hashprojects_sync_meta_v1";
 var $ = function(id){ return document.getElementById(id); };
 var toast = function(m){ if (window.showToast) window.showToast(m); };
@@ -44,6 +44,7 @@ function applyKey(k, raw){
         case "hashprojects_carnet_v1":  if (window.carnetImportState) window.carnetImportState(d); break;
         case "hashprojects_prefs_v1":   if (window.prefsImport) window.prefsImport(d); break;
         case "hashprojects_island_v1":  if (window.islandImport) window.islandImport(d); break;
+        case "hashprojects_revisions_v1": if (window.revisionsImport) window.revisionsImport(d); break;
     }
 }
 function rerender(){

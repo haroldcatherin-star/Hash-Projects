@@ -9,6 +9,12 @@
 (function(){
 "use strict";
 var VERSIONS = [
+    { v:"2.6", date:"2026-12-22", title:"Module Révisions", items:[
+        "Nouveau module Révisions, à activer dans Personnaliser : matières, chapitres et dates d'examen.",
+        "Un statut par chapitre (À faire, En cours, Fait) et un lien pour réviser le chapitre avec l'IA.",
+        "« Préparer mon planning » ajoute tes séances de révision jusqu'aux examens : tard les jours de cours, plus le week-end et pendant les reading days.",
+        "Les heures faites se comptent depuis tes séances et ton focus.",
+        "« Top matière » regroupe les séances d'une même matière (« Maths — TD 3 » et « Maths — DM » comptent ensemble)." ] },
     { v:"2.5", date:"2026-12-07", title:"Widget flottant", items:[
         "Bouton « Widget flottant » dans Focus (ou touche W) : le rond du chrono dans une petite fenêtre toujours au-dessus des autres.",
         "Redimensionne-la en tirant sur ses bords : le rond suit.",
