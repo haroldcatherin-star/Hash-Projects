@@ -81,6 +81,7 @@ function freeSegs(ws, busy){ var segs = ws.map(function(w){ return [w[0], w[1]];
 /* ---------- génération du planning ---------- */
 function buildPlan(){ var t0 = today(), k0 = ymd(t0), now = new Date(), nowH = Math.ceil((now.getHours()+now.getMinutes()/60)*2)/2;
     var ex = exams(), last = parse(ex[ex.length-1]);
+    var evs = (window.plannerExportState ? (window.plannerExportState().events || []) : []);
     var all = sessions(), mine = all.filter(function(s){ return s.gen !== "rv" && s.kind !== "pause"; });
     var Rm = {}; SUBJ.forEach(function(s){ Rm[s.id] = (+R.cfg.target[s.id]||0) - hoursDone(s.id); });
     // séances déjà prévues à la main pour une matière : elles comptent
@@ -93,6 +94,7 @@ function buildPlan(){ var t0 = today(), k0 = ymd(t0), now = new Date(), nowH = M
     for (var d = t0; d <= last; d = addD(d, 1)){
         var k = ymd(d), t = dayType(d);
         var busy = mine.filter(function(s){ return s.date === k && s.time; }).map(function(s){ var a = fromHM(s.time); return { a:a, b:a + (s.duration||60)/60 }; });
+        evs.forEach(function(e){ if (e.time && k >= e.start && k <= (e.end||e.start)){ var a = fromHM(e.time), b = e.endTime ? fromHM(e.endTime) : a + 1; busy.push({ a:a, b:b > a ? b : a + 1 }); } });
         if (k === k0) busy.push({ a:0, b:nowH });
         if (hasVac(k) && t !== "exam"){
             VAC.filter(function(v){ return v[0] === k; }).forEach(function(v){ freeSegs([[v[2], v[3]]], busy).forEach(function(sg){ add(k, v[1], sg[0], sg[1]); }); });
