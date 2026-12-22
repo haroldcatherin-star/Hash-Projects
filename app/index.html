@@ -46,8 +46,12 @@
             <button class="module-btn" data-module="sessions" title="Séances" aria-label="Séances" data-i18n-title="module.sessions" data-i18n-aria="module.sessions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="lbl" data-i18n="module.sessions">Séances</span></button>
             <button class="module-btn" data-module="carnet" title="Carnet" aria-label="Carnet" data-i18n-title="module.carnet" data-i18n-aria="module.carnet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 20V11M12 20V4.5M18.5 20v-6.5"/></svg><span class="lbl" data-i18n="module.carnet">Carnet</span></button>
             <button class="module-btn" data-module="focus" title="Focus" aria-label="Focus" data-i18n-title="module.focus" data-i18n-aria="module.focus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.5 2M10 2.5h4"/></svg><span class="lbl" data-i18n="module.focus">Focus</span></button>
+            <button class="module-btn" data-module="revisions" title="Révisions" aria-label="Révisions" data-i18n-title="module.revisions" data-i18n-aria="module.revisions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5c2.7-1.3 5.3-1.3 8 0v13c-2.7-1.3-5.3-1.3-8 0z"/><path d="M12 6.5c2.7-1.3 5.3-1.3 8 0v13c-2.7-1.3-5.3-1.3-8 0z"/></svg><span class="lbl" data-i18n="module.revisions">Révisions</span></button>
         </div>
     </nav>
+
+    <!-- ===================== MODULE : RÉVISIONS (perso) ===================== -->
+    <div id="module-revisions" hidden><div id="rv-root"></div></div>
 
     <!-- ===================== MODULE : TÂCHES ===================== -->
     <!-- ===================== MODULE : ACCUEIL ===================== -->
@@ -587,6 +591,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="/app/js/ile.js"></script>
 <script src="/app/js/accueil.js"></script>
+<script src="/app/js/revisions.js"></script>
 <script src="/app/js/lockin.js"></script>
 <script src="/app/js/version.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
