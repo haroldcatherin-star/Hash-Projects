@@ -9,6 +9,11 @@
 (function(){
 "use strict";
 var VERSIONS = [
+    { v:"2.7", date:"2026-12-22", title:"Planning à l'heure", items:[
+        "Avec le module Révisions activé, Séances a une vue « Heures » : un agenda de la semaine heure par heure.",
+        "Clique sur un créneau vide pour créer une séance à cette heure. Clique sur une séance pour la modifier, ▶ pour lancer le focus, ✓ pour la valider.",
+        "Les events peuvent avoir une heure de début et de fin (cours de conduite, rendez-vous…) : ils s'affichent dans la grille.",
+        "Les séances de révision prennent la couleur de leur matière." ] },
     { v:"2.6", date:"2026-12-22", title:"Module Révisions", items:[
         "Nouveau module Révisions, à activer dans Personnaliser : matières, chapitres et dates d'examen.",
         "Un statut par chapitre (À faire, En cours, Fait) et un lien pour réviser le chapitre avec l'IA.",

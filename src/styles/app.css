@@ -1071,3 +1071,33 @@
     .rv-line { display:flex; align-items:center; gap:8px; margin:16px 0; font-size:13.5px; }
     .rv-line input { width:auto; }
     #rv-form button[type=submit] { margin-top:6px; }
+
+    /* ===================== SÉANCES : grille horaire (mode Révisions) ===================== */
+    #module-sessions .hgrid { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+    #module-sessions .hg-top, #module-sessions .hg-body { display:grid; grid-template-columns:48px repeat(7,minmax(0,1fr)); }
+    #module-sessions .hg-top { border-bottom:1px solid var(--line); }
+    #module-sessions .hg-head { padding:8px 6px; display:flex; flex-direction:column; gap:3px; min-width:0; border-left:1px solid var(--line); }
+    #module-sessions .hg-head span { font-size:.72rem; font-weight:600; color:var(--muted); }
+    #module-sessions .hg-head b { font-size:20px; line-height:1; }
+    #module-sessions .hg-head.today b { color:var(--accent); }
+    #module-sessions .hg-loose { font-size:11px; text-align:left; background:var(--surface2); border:0; border-left:3px solid var(--c); border-radius:6px; padding:3px 6px; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+    #module-sessions .hg-body { position:relative; max-height:66vh; overflow-y:auto; }
+    #module-sessions .hg-hour { height:46px; font-size:11px; color:var(--muted); font-family:var(--mono); text-align:right; padding:2px 6px 0 0; border-top:1px solid var(--line); }
+    #module-sessions .hg-cell { height:46px; border-top:1px solid var(--line); border-left:1px solid var(--line); cursor:cell; }
+    #module-sessions .hg-cell:hover { background:var(--accent-soft); }
+    #module-sessions .hg-layer { position:absolute; top:0; left:48px; right:0; bottom:0; pointer-events:none; }
+    #module-sessions .hg-s, #module-sessions .hg-ev { position:absolute; pointer-events:auto; border-radius:8px; padding:4px 6px; overflow:hidden; display:flex; flex-direction:column; gap:1px; text-align:left; cursor:pointer; font:inherit; color:var(--fg); }
+    #module-sessions .hg-s { background:color-mix(in srgb, var(--c) 18%, var(--surface)); border:1px solid color-mix(in srgb, var(--c) 55%, transparent); border-left:3px solid var(--c); }
+    #module-sessions .hg-s.done { background:color-mix(in srgb, var(--c) 38%, var(--surface)); }
+    #module-sessions .hg-s.pause { background:var(--surface2); border-color:var(--line); }
+    #module-sessions .hg-ev { background:var(--surface2); border:1px dashed var(--line-strong); }
+    #module-sessions .hg-s b, #module-sessions .hg-ev b { font-size:12px; font-weight:600; line-height:1.25; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    #module-sessions .hg-s small, #module-sessions .hg-ev small { font-size:10.5px; color:var(--muted); font-family:var(--mono); }
+    #module-sessions .short b { -webkit-line-clamp:1; }
+    #module-sessions .hg-acts { position:absolute; right:3px; bottom:3px; display:flex; gap:2px; opacity:0; transition:opacity .15s; }
+    #module-sessions .hg-s:hover .hg-acts, #module-sessions .hg-s:focus-within .hg-acts { opacity:1; }
+    #module-sessions .hg-acts button { width:22px; height:22px; padding:0; border-radius:6px; border:1px solid var(--line); background:var(--surface); color:var(--fg); font-size:11px; cursor:pointer; }
+    #module-sessions .hg-now { position:absolute; height:2px; background:#ff3b30; pointer-events:none; }
+    #module-sessions .hg-now::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:#ff3b30; }
+    @media (max-width:760px){ #module-sessions .hg-top, #module-sessions .hg-body { grid-template-columns:34px repeat(7,minmax(44px,1fr)); } #module-sessions .hgrid { overflow-x:auto; } #module-sessions .hg-layer { left:34px; } }
+    @media (hover:none){ #module-sessions .hg-acts { opacity:1; } }

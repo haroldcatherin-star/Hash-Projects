@@ -169,6 +169,7 @@ function render(){ var root = $("rv-root"); if (!root) return;
 }
 
 window.revisionsRender = render;
+window.revisionsSubjectColor = function(name){ var id = subjOf(name); return id ? SUB[id].color : null; };
 window.revisionsExportState = function(){ return R; };
 window.revisionsImport = function(d){ R = norm(d); save(); render(); };
 render();

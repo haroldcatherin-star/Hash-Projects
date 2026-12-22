@@ -39,6 +39,7 @@ function subjectKey(name){ return String(name||"").split(/\s+[—–-]\s+|\s*:\s
 /* ---------- API utilisée par les autres modules ---------- */
 window.hpPref = function(k){ return P[k]; };
 window.hpWeekStart = function(){ return P.weekStart; };
+window.hpPrefs = function(){ return P; };
 window.hpSubjectColor = function(name){ return P.subjectColors[subjectKey(name)] || null; };
 window.hpRgba = rgba;
 window.prefsImport = function(d){ P = norm(d); applyAll(); if (!$("pz-overlay").hidden) renderPanel(); };
@@ -143,7 +144,7 @@ $("pz-body").addEventListener("change", function(e){
     else if (t.id === "pz-plan") set("showPlan", t.checked);
     else if (t.id === "pz-start") set("start", t.value);
     else if (t.id === "pz-day") set("dayStart", +t.value);
-    else if (t.id === "pz-rev") { set("revisions", t.checked); if (!t.checked && typeof switchModule === "function" && !document.getElementById("module-revisions").hidden) switchModule("home"); }
+    else if (t.id === "pz-rev") { set("revisions", t.checked); if (window.plannerRender) window.plannerRender(); if (!t.checked && typeof switchModule === "function" && !document.getElementById("module-revisions").hidden) switchModule("home"); }
 });
 
 applyAll();

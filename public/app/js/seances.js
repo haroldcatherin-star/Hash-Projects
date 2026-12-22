@@ -12,7 +12,9 @@ var view="week";
 var anchor=new Date();
 var editId=null;
 var editEventId=null;
-var weekSpan=1;
+var weekSpan=1; try{ var _sp=localStorage.getItem("fonsai_pl_span"); if(_sp) weekSpan=_sp==="h"?"h":(parseInt(_sp,10)||1); }catch(e){}
+function spanDays(){ return weekSpan==="h"?7:7*weekSpan; }
+function hoursOn(){ return !!(window.hpPrefs && window.hpPrefs().revisions); }
 
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} if(window.renderHome) setTimeout(window.renderHome,0); }
 function load(){
@@ -178,6 +180,7 @@ function openEventModal(opts){
   var endDefault = ev ? ev.end : (opts.date||startDefault);
   byId("plEMStart").value = startDefault;
   byId("plEMEnd").value = endDefault;
+  if(byId("plEMTime")){ byId("plEMTime").value = ev && ev.time ? ev.time : (opts.time||""); byId("plEMEndTime").value = ev && ev.endTime ? ev.endTime : ""; }
   updateEMDateBtns();
   byId("plEMDelete").hidden = !ev;
   byId("plEventOverlay").hidden=false;
@@ -209,11 +212,13 @@ byId("plEMForm").addEventListener("submit",function(e){
   var start=byId("plEMStart").value, end=byId("plEMEnd").value||start;
   if(!start) return;
   if(end<start){ var tmp=start; start=end; end=tmp; }
+  var evTime=(byId("plEMTime")&&byId("plEMTime").value)||null, evEnd=evTime?((byId("plEMEndTime").value)||null):null;
   if(editEventId){
     var ev=findEvent(editEventId);
-    ev.title=title; ev.start=start; ev.end=end;
+    ev.title=title; ev.start=start; ev.end=end; ev.time=evTime; ev.endTime=evEnd;
   }else{
-    state.events.push({ id:uid(), title:title, start:start, end:end });
+    var ne={ id:uid(), title:title, start:start, end:end }; if(evTime){ ne.time=evTime; ne.endTime=evEnd; }
+    state.events.push(ne);
   }
   save(); closeEventModal(); renderWeek();
 });
@@ -367,8 +372,9 @@ function eventsForWeek(mon){
   });
   return items;
 }
-function buildEventsRow(mon){
+function buildEventsRow(mon, allDayOnly){
   var items=eventsForWeek(mon);
+  if(allDayOnly) items=items.filter(function(it){ return !it.ev.time; });
   if(!items.length) return null;
   var maxLane=0;
   items.forEach(function(it){ if(it.lane>maxLane) maxLane=it.lane; });
@@ -380,7 +386,7 @@ function buildEventsRow(mon){
     bar.className="event-bar";
     bar.style.gridColumn=(it.startCol+1)+" / span "+it.span;
     bar.style.gridRow=(it.lane+1);
-    bar.textContent=it.ev.title;
+    bar.textContent=(it.ev.time?it.ev.time+" · ":"")+it.ev.title;
     bar.title=it.ev.title;
     bar.onclick=function(){ openEventModal({id:it.ev.id}); };
     row.appendChild(bar);
@@ -427,13 +433,80 @@ function buildDayCell(mon, i, todayStr, agg){
   col.appendChild(dayTaskAddControl(ds));
   return col;
 }
+
+/* ---------- grille horaire (mode Révisions) : séances et events à l'heure, comme un agenda ---------- */
+var HG_START=7, HG_END=24, HG_ROW=46;
+function hgColor(s){ return (window.hpSubjectColor && window.hpSubjectColor(s.name)) || (window.revisionsSubjectColor && window.revisionsSubjectColor(s.name)) || "var(--accent)"; }
+function hgLanes(items){
+  items.sort(function(a,b){ return a.a-b.a || b.b-a.b; });
+  var cl=[], end=-1, act=[];
+  function flush(){ var n=0; cl.forEach(function(e){ n=Math.max(n,e.lane+1); }); cl.forEach(function(e){ e.n=n; }); cl=[]; }
+  items.forEach(function(e){ if(e.a>=end && cl.length) flush(); act=act.filter(function(x){ return x.b>e.a; });
+    var used=act.map(function(x){ return x.lane; }), l=0; while(used.indexOf(l)>=0) l++; e.lane=l; act.push(e); cl.push(e); end=Math.max(end,e.b); });
+  if(cl.length) flush(); return items;
+}
+function buildHourGrid(mon, todayStr, agg){
+  var wrap=document.createElement("div"); wrap.className="hgrid";
+  var nowD=new Date(), nowH=nowD.getHours()+nowD.getMinutes()/60;
+  var head='<div class="hg-corner"></div>';
+  var days=[]; for(var i=0;i<7;i++){ days.push(addDays(mon,i)); }
+  days.forEach(function(d,i){ var ds=ymd(d);
+    var loose=state.sessions.filter(function(s){ return s.date===ds && !s.time && s.status!=="todo" && s.kind!=="pause"; });
+    head+='<div class="hg-head'+(ds===todayStr?" today":"")+'"><span>'+DAYS[i]+'</span><b>'+d.getDate()+'</b>'+
+      loose.map(function(s){ return '<button type="button" class="hg-loose" data-sid="'+s.id+'" style="--c:'+hgColor(s)+'">'+esc(s.name)+'</button>'; }).join("")+'</div>'; });
+  var body='';
+  for(var h=HG_START; h<HG_END; h++){
+    body+='<div class="hg-hour"><span>'+h+'h</span></div>';
+    days.forEach(function(d){ body+='<div class="hg-cell" data-d="'+ymd(d)+'" data-h="'+h+'"></div>'; });
+  }
+  var layer='';
+  days.forEach(function(d,i){ var ds=ymd(d), items=[];
+    state.sessions.forEach(function(s){ if(s.date!==ds || !s.time || s.status==="todo") return;
+      var a=tMin(s.time)/60; items.push({ a:a, b:a+(s.duration||60)/60, s:s });
+      if(s.kind!=="pause"){ agg.planned+=s.duration; agg.count++; agg.done+=worked(s);
+        var subj=String(s.name||"").split(/\s+[—–-]\s+|\s*:\s*|\s*\(/)[0].trim()||s.name; agg.bySubject[subj]=(agg.bySubject[subj]||0)+s.duration; } });
+    (state.events||[]).forEach(function(ev){ if(!ev.time || ds<ev.start || ds>ev.end) return;
+      var a=tMin(ev.time)/60, b=ev.endTime?tMin(ev.endTime)/60:a+1; if(b<=a) b=a+1; items.push({ a:a, b:b, ev:ev }); });
+    hgLanes(items).forEach(function(it){
+      var A=Math.max(HG_START,it.a), B=Math.min(HG_END,it.b); if(B<=A) return;
+      var w=100/7/it.n, left=i*100/7+it.lane*w, top=(A-HG_START)*HG_ROW, ht=Math.max(20,(B-A)*HG_ROW-3), short=(B-A)<=1;
+      if(it.ev){
+        layer+='<button type="button" class="hg-ev'+(short?" short":"")+'" data-eid="'+it.ev.id+'" style="left:calc('+left+'% + 2px);width:calc('+w+'% - 4px);top:'+top+'px;height:'+ht+'px"><b>'+esc(it.ev.title)+'</b><small>'+esc(it.ev.time)+(it.ev.endTime?" – "+esc(it.ev.endTime):"")+'</small></button>';
+      }else{ var s=it.s, done=s.status==="done";
+        layer+='<div class="hg-s'+(done?" done":"")+(short?" short":"")+(s.kind==="pause"?" pause":"")+'" data-sid="'+s.id+'" style="--c:'+hgColor(s)+';left:calc('+left+'% + 2px);width:calc('+w+'% - 4px);top:'+top+'px;height:'+ht+'px" title="'+esc(s.name)+'">'+
+          '<b>'+(done?"✓ ":"")+esc(s.name)+'</b><small>'+esc(s.time)+" · "+durLabel(s.duration)+'</small>'+
+          '<span class="hg-acts">'+(!done && s.kind!=="pause" && window.focusFromSession?'<button type="button" class="hg-go" data-go="'+s.id+'" title="Lancer le focus" aria-label="Lancer le focus">▶</button>':'')+
+          '<button type="button" class="hg-ok" data-ok="'+s.id+'" title="'+(done?"Remettre à faire":"Valider")+'" aria-label="'+(done?"Remettre à faire":"Valider")+'">'+(done?"↺":"✓")+'</button></span></div>';
+      } });
+    if(ds===todayStr && nowH>=HG_START && nowH<HG_END) layer+='<div class="hg-now" style="left:'+(i*100/7)+'%;width:'+(100/7)+'%;top:'+((nowH-HG_START)*HG_ROW)+'px"></div>';
+  });
+  wrap.innerHTML='<div class="hg-top">'+head+'</div><div class="hg-body">'+body+'<div class="hg-layer">'+layer+'</div></div>';
+  wrap.addEventListener("click",function(e){
+    var t=e.target.closest("[data-go],[data-ok],[data-sid],[data-eid],.hg-cell"); if(!t) return;
+    if(t.dataset.go){ window.focusFromSession(t.dataset.go); return; }
+    if(t.dataset.ok){ var s=find(t.dataset.ok); if(s){ s.status==="done"?uncomplete(s.id):complete(s.id); } return; }
+    if(t.dataset.sid){ openModal({id:t.dataset.sid}); return; }
+    if(t.dataset.eid){ openEventModal({id:t.dataset.eid}); return; }
+    var half=(e.offsetY>t.clientHeight/2)?":30":":00";
+    openModal({date:t.dataset.d, time:String(t.dataset.h).padStart(2,"0")+half});
+  });
+  setTimeout(function(){ var b=wrap.querySelector(".hg-body"); if(b && !b.dataset.sc){ b.dataset.sc=1; b.scrollTop=Math.max(0,(Math.min(nowH,20)-HG_START-1)*HG_ROW); } },0);
+  return wrap;
+}
 function renderWeek(){
   var mon0=mondayOf(anchor);
   var todayStr=ymd(new Date());
   var agg={ planned:0, done:0, count:0, bySubject:{} };
 
   var grid=byId("plWeekGrid"); grid.innerHTML="";
-  for(var w=0; w<weekSpan; w++){
+  if(weekSpan==="h" && !hoursOn()) weekSpan=1;
+  var hb=byId("plSpanH"); if(hb) hb.hidden=!hoursOn();
+  Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(x){ x.classList.toggle("on", String(x.dataset.span)===String(weekSpan)); });
+  if(weekSpan==="h"){
+    var evRowH=buildEventsRow(mon0, true); if(evRowH) grid.appendChild(evRowH);
+    grid.appendChild(buildHourGrid(mon0, todayStr, agg));
+  }
+  for(var w=0; w<(weekSpan==="h"?0:weekSpan); w++){
     var mon=addDays(mon0, 7*w);
     var sun=addDays(mon,6);
     var block=document.createElement("div");
@@ -457,7 +530,7 @@ function renderWeek(){
     grid.appendChild(block);
   }
 
-  if(weekSpan===1){
+  if(weekSpan===1||weekSpan==="h"){
     var sun0=addDays(mon0,6);
     byId("plWLabel").textContent="Semaine "+isoWeek(mon0);
     byId("plWSub").textContent=mon0.getDate()+" "+MONTHS[mon0.getMonth()]+" – "+sun0.getDate()+" "+MONTHS[sun0.getMonth()]+" "+sun0.getFullYear();
@@ -591,18 +664,20 @@ Array.prototype.forEach.call(document.querySelectorAll("#module-sessions .tabs b
     render();
   };
 });
-byId("plPrevW").onclick=function(){ anchor=addDays(mondayOf(anchor),-7*weekSpan); renderWeek(); };
-byId("plNextW").onclick=function(){ anchor=addDays(mondayOf(anchor),7*weekSpan); renderWeek(); };
+byId("plPrevW").onclick=function(){ anchor=addDays(mondayOf(anchor),-spanDays()); renderWeek(); };
+byId("plNextW").onclick=function(){ anchor=addDays(mondayOf(anchor),spanDays()); renderWeek(); };
 byId("plTodayBtn").onclick=function(){ anchor=new Date(); renderWeek(); };
 Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(b){
   b.onclick=function(){
-    weekSpan=parseInt(b.dataset.span,10)||1;
+    weekSpan=b.dataset.span==="h"?"h":(parseInt(b.dataset.span,10)||1);
+    try{ localStorage.setItem("fonsai_pl_span", String(weekSpan)); }catch(e){}
     Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(x){ x.classList.toggle("on", x===b); });
     renderWeek();
   };
 });
 
 /* ---------- hooks pour l'export/import unifié de Fonsai ---------- */
+window.plannerRender = function(){ render(); };
 window.plannerExportState = function(){ return { sessions: state.sessions, events: state.events }; };
 window.plannerImportState = function(d){
   if(d && Array.isArray(d.sessions)){ state.sessions=d.sessions; }
