@@ -12,7 +12,7 @@ var view="week";
 var anchor=new Date();
 var editId=null;
 var editEventId=null;
-var weekSpan=1; try{ var _sp=localStorage.getItem("fonsai_pl_span"); if(_sp) weekSpan=_sp==="h"?"h":(parseInt(_sp,10)||1); }catch(e){}
+var weekSpan=1, spanPicked=false; try{ var _sp=localStorage.getItem("fonsai_pl_span"); if(_sp) weekSpan=_sp==="h"?"h":(parseInt(_sp,10)||1); }catch(e){}
 function spanDays(){ return weekSpan==="h"?7:7*weekSpan; }
 function hoursOn(){ return !!(window.hpPrefs && window.hpPrefs().revisions); }
 
@@ -500,6 +500,7 @@ function renderWeek(){
 
   var grid=byId("plWeekGrid"); grid.innerHTML="";
   if(weekSpan==="h" && !hoursOn()) weekSpan=1;
+  if(hoursOn() && !spanPicked) weekSpan="h";
   var hb=byId("plSpanH"); if(hb) hb.hidden=!hoursOn();
   Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(x){ x.classList.toggle("on", String(x.dataset.span)===String(weekSpan)); });
   if(weekSpan==="h"){
@@ -670,6 +671,7 @@ byId("plTodayBtn").onclick=function(){ anchor=new Date(); renderWeek(); };
 Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(b){
   b.onclick=function(){
     weekSpan=b.dataset.span==="h"?"h":(parseInt(b.dataset.span,10)||1);
+    spanPicked=true;
     try{ localStorage.setItem("fonsai_pl_span", String(weekSpan)); }catch(e){}
     Array.prototype.forEach.call(document.querySelectorAll("#plSpanToggle button"),function(x){ x.classList.toggle("on", x===b); });
     renderWeek();

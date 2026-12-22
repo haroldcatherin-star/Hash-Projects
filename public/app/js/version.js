@@ -9,6 +9,9 @@
 (function(){
 "use strict";
 var VERSIONS = [
+    { v:"2.7.1", date:"2026-12-22", title:"Planning à l'heure par défaut", items:[
+        "Avec le module Révisions, Séances s'ouvre directement sur la vue Heures.",
+        "Les séances de révision générées évitent maintenant les events qui ont une heure (cours de conduite, soirées…)." ] },
     { v:"2.7", date:"2026-12-22", title:"Planning à l'heure", items:[
         "Avec le module Révisions activé, Séances a une vue « Heures » : un agenda de la semaine heure par heure.",
         "Clique sur un créneau vide pour créer une séance à cette heure. Clique sur une séance pour la modifier, ▶ pour lancer le focus, ✓ pour la valider.",
